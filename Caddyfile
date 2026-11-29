@@ -1,0 +1,31 @@
+# ============================================================
+#  Caddyfile — Supermercado
+#  · Puerto 8080 (HTTP plano, entorno de laboratorio)
+#  · /api/* → round-robin entre api-a y api-b
+#  · /*     → frontend estático
+# ============================================================
+
+:8080 {
+	encode gzip
+
+	# ── API: balanceo round-robin entre las dos instancias ──
+	handle /api/* {
+		reverse_proxy api-a:8080 api-b:8080 {
+			lb_policy  round_robin
+			lb_retries 2
+		}
+	}
+
+	# ── Frontend estático ───────────────────────────────────
+	handle {
+		root * /srv/frontend
+		file_server
+		try_files {path} /index.html
+	}
+
+	# ── Logs de acceso ──────────────────────────────────────
+	log {
+		output stdout
+		format console
+	}
+}

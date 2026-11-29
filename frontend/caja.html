@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caja Registradora - Supermercado</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+    <!-- Navbar -->
+    <nav class="bg-emerald-700 text-white px-6 py-4 shadow-md flex justify-between items-center">
+        <div class="flex items-center space-x-3">
+            <a href="/index.html" class="text-emerald-200 hover:text-white text-sm font-semibold">&larr; Menú</a>
+            <span class="text-emerald-400">|</span>
+            <h1 class="text-lg font-bold">Módulo de Caja Registradora</h1>
+        </div>
+        <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-2">
+                <label class="text-xs font-semibold">Caja:</label>
+                <select id="cajaId" class="bg-emerald-800 text-white text-sm rounded px-2 py-1 font-mono outline-none">
+                    <option value="CAJA-01">CAJA-01</option>
+                    <option value="CAJA-02">CAJA-02</option>
+                    <option value="CAJA-03">CAJA-03</option>
+                </select>
+            </div>
+            <span id="usuarioTag" class="text-xs bg-emerald-800/80 px-2.5 py-1 rounded-full font-mono text-emerald-100"></span>
+            <button onclick="cerrarSesion()" class="text-xs bg-emerald-800 hover:bg-emerald-900 text-emerald-200 px-2 py-1 rounded">Salir</button>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Catálogo de Lotes Disponibles -->
+        <section class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+            <h2 class="text-base font-bold text-slate-900 mb-4 flex justify-between items-center">
+                <span>Catálogo de Lotes Disponibles</span>
+                <button onclick="cargarLotes()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded font-semibold transition">Refrescar</button>
+            </h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-500 border-b text-xs">
+                            <th class="py-2.5 px-3">Producto</th>
+                            <th class="py-2.5 px-3">Categoría</th>
+                            <th class="py-2.5 px-3">Lote</th>
+                            <th class="py-2.5 px-3">Precio</th>
+                            <th class="py-2.5 px-3">Stock</th>
+                            <th class="py-2.5 px-3 text-center">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaLotes" class="divide-y divide-slate-100">
+                        <tr><td colspan="6" class="text-center py-4 text-slate-400">Cargando catálogo...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Carrito y Confirmación -->
+        <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col justify-between">
+            <div>
+                <h2 class="text-base font-bold text-slate-900 mb-4">Ticket de Compra Actual</h2>
+                <div id="carritoItems" class="space-y-3 mb-4 max-h-72 overflow-y-auto">
+                    <p class="text-xs text-slate-400 italic">No hay productos agregados al ticket.</p>
+                </div>
+            </div>
+
+            <div class="border-t border-slate-200 pt-4">
+                <div class="flex justify-between items-center text-lg font-bold text-slate-900 mb-4">
+                    <span>Total a cobrar:</span>
+                    <span id="totalTicket" class="text-emerald-600 font-mono">$0</span>
+                </div>
+
+                <div id="mensajeAlerta" class="hidden mb-3 p-3 rounded-lg text-xs font-semibold"></div>
+
+                <button id="btnCobrar" onclick="confirmarVenta()" disabled
+                    class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold rounded-lg shadow transition">
+                    Confirmar Venta y Cobrar
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Comprobante Emitido -->
+    <div id="modalComprobante" class="fixed inset-0 bg-slate-900/60 hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-fade-in">
+            <div class="text-center mb-4">
+                <div class="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-2">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                </div>
+                <h3 class="text-lg font-bold text-slate-900">¡Venta Confirmada!</h3>
+                <p class="text-xs text-slate-500" id="comprobanteSubtitulo"></p>
+            </div>
+            <div class="border-t border-b border-dashed border-slate-200 py-3 my-3 text-xs space-y-2 font-mono" id="comprobanteDetalle"></div>
+            <div class="flex justify-between items-center text-base font-bold text-slate-900 my-3">
+                <span>Total Cobrado:</span>
+                <span id="comprobanteTotal" class="text-emerald-600 font-mono text-lg"></span>
+            </div>
+            <button onclick="cerrarModal()" class="w-full mt-2 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-lg text-sm transition">Cerrar Ticket</button>
+        </div>
+    </div>
+
+    <script>
+        // Auth check
+        const authData = JSON.parse(sessionStorage.getItem('supermercado_auth') || 'null');
+        if (!authData) {
+            window.location.href = '/index.html';
+        } else {
+            document.getElementById('usuarioTag').innerText = `${authData.user} (${authData.role})`;
+        }
+
+        function getAuthHeader() {
+            return 'Basic ' + btoa(`${authData.user}:${authData.pass}`);
+        }
+
+        function cerrarSesion() {
+            sessionStorage.removeItem('supermercado_auth');
+            window.location.href = '/index.html';
+        }
+
+        let lotesDisponibles = [];
+        let carrito = [];
+
+        async function cargarLotes() {
+            try {
+                const res = await fetch('/api/v1/lotes?orden=categoria', {
+                    headers: { 'Authorization': getAuthHeader() }
+                });
+                if (res.status === 401) { cerrarSesion(); return; }
+                lotesDisponibles = await res.json();
+                renderLotes();
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function renderLotes() {
+            const tbody = document.getElementById('tablaLotes');
+            if (!lotesDisponibles.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-slate-400">Sin existencias en inventario.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = lotesDisponibles.map(l => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-2.5 px-3 font-semibold text-slate-900">${l.nombreProducto}</td>
+                    <td class="py-2.5 px-3 text-xs text-slate-500">${l.categoria}</td>
+                    <td class="py-2.5 px-3 text-xs font-mono text-slate-600">${l.codigo}</td>
+                    <td class="py-2.5 px-3 font-mono font-medium">$${Number(l.precio || 0).toLocaleString()}</td>
+                    <td class="py-2.5 px-3 font-mono">
+                        <span class="px-2 py-0.5 rounded text-xs font-bold ${l.cantidad > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+                            ${l.cantidad}
+                        </span>
+                    </td>
+                    <td class="py-2.5 px-3 text-center">
+                        <button onclick="agregarAlCarrito(${l.id})" ${l.cantidad === 0 ? 'disabled' : ''}
+                            class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-40 text-indigo-700 text-xs font-semibold rounded transition">
+                            + Agregar
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function agregarAlCarrito(loteId) {
+            const lote = lotesDisponibles.find(l => l.id === loteId);
+            if (!lote || lote.cantidad <= 0) return;
+
+            const item = carrito.find(c => c.loteId === loteId);
+            if (item) {
+                if (item.cantidad < lote.cantidad) {
+                    item.cantidad++;
+                } else {
+                    mostrarAlerta(`Solo hay ${lote.cantidad} unidades disponibles en este lote.`, 'error');
+                }
+            } else {
+                carrito.push({
+                    loteId: lote.id,
+                    productoNombre: lote.nombreProducto,
+                    precio: lote.precio,
+                    numeroLote: lote.codigo,
+                    cantidad: 1
+                });
+            }
+            renderCarrito();
+        }
+
+        function modificarCantidad(loteId, delta) {
+            const item = carrito.find(c => c.loteId === loteId);
+            if (!item) return;
+            item.cantidad += delta;
+            if (item.cantidad <= 0) {
+                carrito = carrito.filter(c => c.loteId !== loteId);
+            }
+            renderCarrito();
+        }
+
+        function renderCarrito() {
+            const container = document.getElementById('carritoItems');
+            const btnCobrar = document.getElementById('btnCobrar');
+            const totalElem = document.getElementById('totalTicket');
+
+            if (!carrito.length) {
+                container.innerHTML = '<p class="text-xs text-slate-400 italic">No hay productos agregados al ticket.</p>';
+                totalElem.innerText = '$0';
+                btnCobrar.disabled = true;
+                return;
+            }
+
+            let total = 0;
+            container.innerHTML = carrito.map(item => {
+                const subtotal = item.precio * item.cantidad;
+                total += subtotal;
+                return `
+                    <div class="flex items-center justify-between p-2.5 bg-slate-50 rounded-lg text-xs">
+                        <div>
+                            <p class="font-bold text-slate-800">${item.productoNombre}</p>
+                            <p class="text-slate-400 font-mono">${item.numeroLote} &bull; $${Number(item.precio).toLocaleString()}</p>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <button onclick="modificarCantidad(${item.loteId}, -1)" class="w-6 h-6 bg-slate-200 rounded font-bold hover:bg-slate-300 transition">-</button>
+                            <span class="font-mono font-bold px-1">${item.cantidad}</span>
+                            <button onclick="modificarCantidad(${item.loteId}, 1)" class="w-6 h-6 bg-slate-200 rounded font-bold hover:bg-slate-300 transition">+</button>
+                            <span class="font-mono font-bold text-emerald-700 ml-2">$${subtotal.toLocaleString()}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            totalElem.innerText = `$${total.toLocaleString()}`;
+            btnCobrar.disabled = false;
+        }
+
+        async function confirmarVenta() {
+            const btnCobrar = document.getElementById('btnCobrar');
+            btnCobrar.disabled = true;
+            btnCobrar.innerText = 'Procesando transacción...';
+
+            const payload = {
+                caja: document.getElementById('cajaId').value,
+                lineas: carrito.map(c => ({ loteId: c.loteId, cantidad: c.cantidad }))
+            };
+
+            try {
+                const res = await fetch('/api/v1/ventas', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': getAuthHeader()
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (res.status === 201) {
+                    const data = await res.json();
+                    abrirModal(data);
+                    carrito = [];
+                    renderCarrito();
+                    cargarLotes();
+                    ocultarAlerta();
+                } else if (res.status === 409 || res.status === 400) {
+                    const err = await res.json();
+                    mostrarAlerta(`⛔ ${err.detalle || err.error || 'Error en la venta'}.`, 'error');
+                    cargarLotes();
+                } else {
+                    mostrarAlerta('Error inesperado del servidor.', 'error');
+                }
+            } catch (e) {
+                mostrarAlerta('Fallo de conexión con la API de supermercado.', 'error');
+            } finally {
+                btnCobrar.disabled = carrito.length === 0;
+                btnCobrar.innerText = 'Confirmar Venta y Cobrar';
+            }
+        }
+
+        function mostrarAlerta(msg, tipo) {
+            const alert = document.getElementById('mensajeAlerta');
+            alert.className = `p-3 rounded-lg text-xs font-semibold ${tipo === 'error' ? 'bg-rose-100 text-rose-800 border border-rose-200' : 'bg-emerald-100 text-emerald-800'}`;
+            alert.innerText = msg;
+            alert.classList.remove('hidden');
+        }
+
+        function ocultarAlerta() {
+            document.getElementById('mensajeAlerta').classList.add('hidden');
+        }
+
+        function abrirModal(comprobante) {
+            document.getElementById('comprobanteSubtitulo').innerText = `Comprobante #${comprobante.id} | ${comprobante.caja} | ${new Date(comprobante.fechaVenta).toLocaleString()}`;
+            const detalle = document.getElementById('comprobanteDetalle');
+            detalle.innerHTML = comprobante.lineas.map(l => `
+                <div class="flex justify-between">
+                    <span>${l.cantidad}x ${l.nombreProducto} (${l.codigoLote})</span>
+                    <span>$${Number(l.subtotal).toLocaleString()}</span>
+                </div>
+            `).join('');
+            document.getElementById('comprobanteTotal').innerText = `$${Number(comprobante.total).toLocaleString()}`;
+            document.getElementById('modalComprobante').classList.remove('hidden');
+        }
+
+        function cerrarModal() {
+            document.getElementById('modalComprobante').classList.add('hidden');
+        }
+
+        cargarLotes();
+    </script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+# ============================================================
+#  docker-compose.yml — Supermercado API + Frontend + Caddy
+# ============================================================
+
+services:
+
+  # ── Base de datos ─────────────────────────────────────────
+  postgres:
+    image: postgres:17-alpine
+    container_name: supermercado-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: supermercado
+      POSTGRES_USER: curso
+      POSTGRES_PASSWORD: solo-laboratorio
+    ports:
+      - "5432:5432"
+    volumes:
+      - supermercado_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U curso -d supermercado"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ── Migraciones SQL (psql directo, sin Flyway) ───────────
+  migracion:
+    image: postgres:17-alpine
+    container_name: supermercado-migracion
+    restart: "no"
+    environment:
+      PGPASSWORD: solo-laboratorio
+    volumes:
+      - ./src/main/resources/db/migration:/migrations:ro
+    command:
+      - sh
+      - -c
+      - |
+        psql postgresql://curso@postgres:5432/supermercado --set=ON_ERROR_STOP=1 -f /migrations/V1__crear_tablas.sql
+        psql postgresql://curso@postgres:5432/supermercado --set=ON_ERROR_STOP=1 -f /migrations/V2__datos_semilla.sql
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ── API instancia A ───────────────────────────────────────
+  api-a:
+    build: .
+    container_name: supermercado-api-a
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/supermercado
+      SPRING_DATASOURCE_USERNAME: curso
+      SPRING_DATASOURCE_PASSWORD: solo-laboratorio
+      SPRING_FLYWAY_ENABLED: "false"
+      PORT: 8080
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: admin123
+      CAJERO_USERNAME: cajero
+      CAJERO_PASSWORD: cajero123
+    expose:
+      - "8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migracion:
+        condition: service_completed_successfully
+
+  # ── API instancia B ───────────────────────────────────────
+  api-b:
+    build: .
+    container_name: supermercado-api-b
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/supermercado
+      SPRING_DATASOURCE_USERNAME: curso
+      SPRING_DATASOURCE_PASSWORD: solo-laboratorio
+      SPRING_FLYWAY_ENABLED: "false"
+      PORT: 8080
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: admin123
+      CAJERO_USERNAME: cajero
+      CAJERO_PASSWORD: cajero123
+    expose:
+      - "8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migracion:
+        condition: service_completed_successfully
+
+  # ── Balanceador de carga Caddy ────────────────────────────
+  balanceador:
+    image: caddy:2-alpine
+    container_name: supermercado-caddy
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./frontend:/srv/frontend:ro
+    depends_on:
+      - api-a
+      - api-b
+
+volumes:
+  supermercado_pg:

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supermercado - Portal de Acceso</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800 flex flex-col justify-between">
+    <!-- Navbar -->
+    <nav class="bg-slate-900 text-white px-6 py-4 shadow-md flex justify-between items-center">
+        <div class="flex items-center space-x-3">
+            <span class="text-2xl">🛒</span>
+            <h1 class="text-lg font-bold">Supermercado - Sistema de Gestión</h1>
+        </div>
+        <div id="navUserArea" class="hidden flex items-center space-x-3">
+            <span id="navUserBadge" class="text-xs bg-slate-800 px-3 py-1 rounded-full font-mono text-slate-300"></span>
+            <button onclick="cerrarSesion()" class="text-xs bg-rose-700 hover:bg-rose-800 text-white font-semibold px-2.5 py-1 rounded transition">Salir</button>
+        </div>
+    </nav>
+
+    <!-- Contenido principal -->
+    <main class="max-w-4xl mx-auto p-6 flex-1 flex items-center justify-center w-full">
+        <!-- Pantalla de Login -->
+        <div id="seccionLogin" class="bg-white rounded-2xl shadow-xl border border-slate-200 p-8 max-w-md w-full space-y-6">
+            <div class="text-center">
+                <div class="w-16 h-16 bg-emerald-100 text-emerald-700 rounded-2xl flex items-center justify-center mx-auto mb-3 text-3xl shadow-inner">
+                    🛒
+                </div>
+                <h2 class="text-xl font-bold text-slate-900">Iniciar Sesión</h2>
+                <p class="text-xs text-slate-500 mt-1">Acceso seguro con control de concurrencia y roles</p>
+            </div>
+
+            <div id="loginAlerta" class="hidden p-3 rounded-lg text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200"></div>
+
+            <form onsubmit="iniciarSesion(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Usuario</label>
+                    <input id="inputUsuario" type="text" value="cajero" required
+                           class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition" />
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Contraseña</label>
+                    <input id="inputPassword" type="password" value="cajero123" required
+                           class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition" />
+                </div>
+
+                <div class="flex space-x-2 pt-1">
+                    <button type="button" onclick="cargarCredencial('cajero', 'cajero123')"
+                            class="flex-1 py-1 text-xs border border-slate-200 bg-slate-50 hover:bg-slate-100 rounded text-slate-600 font-semibold transition">
+                        Autocompletar Cajero
+                    </button>
+                    <button type="button" onclick="cargarCredencial('admin', 'admin123')"
+                            class="flex-1 py-1 text-xs border border-slate-200 bg-slate-50 hover:bg-slate-100 rounded text-slate-600 font-semibold transition">
+                        Autocompletar Admin
+                    </button>
+                </div>
+
+                <button type="submit" id="btnLogin"
+                        class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow-md transition">
+                    Ingresar al Sistema
+                </button>
+            </form>
+        </div>
+
+        <!-- Menú de Módulos (tras loguearse) -->
+        <div id="seccionMenu" class="hidden w-full space-y-6">
+            <div class="text-center">
+                <h2 class="text-2xl font-bold text-slate-900">Bienvenido al Panel de Control</h2>
+                <p class="text-sm text-slate-500 mt-1">Selecciona el módulo con el que deseas trabajar</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Tarjeta Caja -->
+                <a href="/caja.html" class="group bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-xl hover:border-emerald-500 transition duration-200 flex flex-col justify-between">
+                    <div>
+                        <div class="w-12 h-12 bg-emerald-100 text-emerald-700 rounded-xl flex items-center justify-center text-2xl mb-4 group-hover:scale-110 transition">
+                            🧾
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-900 group-hover:text-emerald-700 transition">Caja Registradora</h3>
+                        <p class="text-xs text-slate-500 mt-2 leading-relaxed">
+                            Módulo de punto de venta: selecciona lotes disponibles, arma el ticket, cobra con descuento atómico y emite el comprobante de venta.
+                        </p>
+                    </div>
+                    <div class="mt-6 flex items-center text-emerald-600 text-xs font-bold space-x-1">
+                        <span>Abrir Caja Registradora</span>
+                        <span>&rarr;</span>
+                    </div>
+                </a>
+
+                <!-- Tarjeta Admin -->
+                <div id="cardAdmin" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="w-12 h-12 bg-indigo-100 text-indigo-700 rounded-xl flex items-center justify-center text-2xl mb-4">
+                            📊
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-900" id="cardAdminTitle">Consola de Administración</h3>
+                        <p class="text-xs text-slate-500 mt-2 leading-relaxed">
+                            Cierre diario con balance financiero, conciliación de ingresos, ranking de productos (incluyendo 0 ventas), gestión de lotes y control de vencimientos.
+                        </p>
+                    </div>
+                    <div class="mt-6" id="cardAdminAction">
+                        <a href="/admin.html" class="inline-flex items-center text-indigo-600 hover:text-indigo-800 text-xs font-bold space-x-1">
+                            <span>Abrir Consola Admin</span>
+                            <span>&rarr;</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-400">
+        Supermercado API &bull; Spring Boot + PostgreSQL 17 + Caddy Reverse Proxy &bull; Concurrencia con SELECT FOR UPDATE
+    </footer>
+
+    <script>
+        function cargarCredencial(u, p) {
+            document.getElementById('inputUsuario').value = u;
+            document.getElementById('inputPassword').value = p;
+        }
+
+        async function iniciarSesion(e) {
+            e.preventDefault();
+            const user = document.getElementById('inputUsuario').value.trim();
+            const pass = document.getElementById('inputPassword').value;
+            const alerta = document.getElementById('loginAlerta');
+            const btn = document.getElementById('btnLogin');
+
+            alerta.classList.add('hidden');
+            btn.disabled = true;
+            btn.innerText = 'Validando credenciales...';
+
+            try {
+                const res = await fetch('/api/v1/categorias', {
+                    headers: { 'Authorization': 'Basic ' + btoa(`${user}:${pass}`) }
+                });
+
+                if (res.ok) {
+                    const role = user === 'admin' ? 'ADMIN' : 'CAJERO';
+                    sessionStorage.setItem('supermercado_auth', JSON.stringify({ user, pass, role }));
+                    mostrarMenu();
+                } else {
+                    alerta.innerText = 'Usuario o contraseña incorrectos.';
+                    alerta.classList.remove('hidden');
+                }
+            } catch (err) {
+                alerta.innerText = 'Error de conexión con el servidor.';
+                alerta.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Ingresar al Sistema';
+            }
+        }
+
+        function cerrarSesion() {
+            sessionStorage.removeItem('supermercado_auth');
+            location.reload();
+        }
+
+        function mostrarMenu() {
+            const authData = JSON.parse(sessionStorage.getItem('supermercado_auth') || 'null');
+            if (!authData) {
+                document.getElementById('seccionLogin').classList.remove('hidden');
+                document.getElementById('seccionMenu').classList.add('hidden');
+                document.getElementById('navUserArea').classList.add('hidden');
+                return;
+            }
+
+            document.getElementById('seccionLogin').classList.add('hidden');
+            document.getElementById('seccionMenu').classList.remove('hidden');
+            document.getElementById('navUserArea').classList.remove('hidden');
+            document.getElementById('navUserBadge').innerText = `${authData.user} (${authData.role})`;
+
+            // Si es cajero, informar en la tarjeta de admin
+            const cardAction = document.getElementById('cardAdminAction');
+            if (authData.role !== 'ADMIN') {
+                cardAction.innerHTML = '<span class="text-xs text-amber-600 font-semibold bg-amber-50 px-2.5 py-1 rounded">Requiere perfil ADMIN (inicia con admin/admin123)</span>';
+            } else {
+                cardAction.innerHTML = `
+                    <a href="/admin.html" class="inline-flex items-center text-indigo-600 hover:text-indigo-800 text-xs font-bold space-x-1">
+                        <span>Abrir Consola Admin</span>
+                        <span>&rarr;</span>
+                    </a>`;
+            }
+        }
+
+        // Revisar si ya hay sesión
+        mostrarMenu();
+    </script>
+</body>
+</html>

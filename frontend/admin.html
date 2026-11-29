@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Administración - Supermercado</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+    <nav class="bg-slate-900 text-white px-6 py-4 shadow-md flex justify-between items-center">
+        <div class="flex items-center space-x-3">
+            <a href="/index.html" class="text-indigo-400 hover:text-indigo-200 text-sm font-semibold">&larr; Menú Principal</a>
+            <span class="text-slate-600">|</span>
+            <h1 class="text-lg font-bold">Consola de Administración y Auditoría</h1>
+        </div>
+        <div class="flex items-center space-x-3">
+            <div class="flex space-x-2">
+                <button onclick="cambiarPestana('cierre')" id="tabBtnCierre" class="px-3 py-1.5 text-xs font-semibold rounded bg-indigo-700 text-white">Cierre Diario</button>
+                <button onclick="cambiarPestana('inventario')" id="tabBtnInventario" class="px-3 py-1.5 text-xs font-semibold rounded text-indigo-200 hover:text-white">Inventario Lotes</button>
+                <button onclick="cambiarPestana('vencimientos')" id="tabBtnVencimientos" class="px-3 py-1.5 text-xs font-semibold rounded text-indigo-200 hover:text-white">Control Vencimientos</button>
+            </div>
+            <span id="adminUserTag" class="text-xs bg-slate-800 px-2.5 py-1 rounded-full font-mono text-slate-300"></span>
+            <button onclick="cerrarSesion()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded">Salir</button>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto p-6 space-y-6">
+        <!-- PESTAÑA 1: CIERRE DE LA JORNADA -->
+        <section id="pestanaCierre" class="space-y-6">
+            <div class="flex flex-wrap justify-between items-center gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Resumen Financiero del Día</h2>
+                    <p class="text-xs text-slate-500">Fecha del balance: <span id="cierreFecha" class="font-mono font-bold">--</span></p>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <input type="date" id="inputFechaCierre" class="text-xs border rounded p-1.5 font-mono" />
+                    <button onclick="cargarCierre()" class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold px-3 py-2 rounded-lg border border-indigo-200 transition">
+                        Consultar Cierre
+                    </button>
+                </div>
+            </div>
+
+            <!-- KPIs Claves -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4">
+                    <div class="p-3 bg-indigo-50 text-indigo-600 rounded-lg">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-semibold">Total Recaudado en Pesos</p>
+                        <h3 class="text-2xl font-bold text-slate-900 font-mono" id="cierreTotalPesos">$0</h3>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4">
+                    <div class="p-3 bg-emerald-50 text-emerald-600 rounded-lg">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-semibold">Unidades Vendidas Totales</p>
+                        <h3 class="text-2xl font-bold text-slate-900 font-mono" id="cierreUnidades">0</h3>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Ventas por Categoría -->
+                <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                    <h3 class="text-sm font-bold text-slate-900 mb-4">Ventas por Categoría</h3>
+                    <div id="cierreCategorias" class="space-y-3">
+                        <p class="text-xs text-slate-400">Sin datos de cierre.</p>
+                    </div>
+                </div>
+
+                <!-- Ranking de Productos (Incluidos Cero Ventas) -->
+                <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                    <h3 class="text-sm font-bold text-slate-900 mb-4">Ranking de Productos Vendidos (Incluye 0 ventas)</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 border-b">
+                                    <th class="py-2 px-3">Lugar</th>
+                                    <th class="py-2 px-3">Producto</th>
+                                    <th class="py-2 px-3">Categoría</th>
+                                    <th class="py-2 px-3 text-right">Unidades</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cierreRanking" class="divide-y divide-slate-100">
+                                <tr><td colspan="4" class="text-center py-4 text-slate-400">Sin datos de ranking.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PESTAÑA 2: INVENTARIO POR LOTES -->
+        <section id="pestanaInventario" class="hidden space-y-6">
+            <div class="flex flex-wrap justify-between items-center gap-4 bg-white p-4 rounded-xl border border-slate-200">
+                <div class="flex items-center space-x-3">
+                    <label class="text-xs font-bold text-slate-600">Ordenar por:</label>
+                    <select id="ordenFiltro" onchange="cargarInventario()" class="text-xs border rounded p-1.5">
+                        <option value="vencimiento">Vencimiento</option>
+                        <option value="precio">Precio</option>
+                        <option value="categoria">Categoría</option>
+                    </select>
+                    <button onclick="cargarInventario()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-1.5 rounded transition">
+                        Aplicar Filtros
+                    </button>
+                </div>
+                <div class="flex space-x-2">
+                    <button onclick="abrirModalProducto()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-1.5 rounded transition">
+                        + Nuevo Producto
+                    </button>
+                    <button onclick="abrirModalLote()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded transition">
+                        + Nuevo Lote
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-500 border-b">
+                            <th class="py-2.5 px-3">Producto</th>
+                            <th class="py-2.5 px-3">Categoría</th>
+                            <th class="py-2.5 px-3">Lote</th>
+                            <th class="py-2.5 px-3">Precio</th>
+                            <th class="py-2.5 px-3">Stock</th>
+                            <th class="py-2.5 px-3">Fecha Vencimiento</th>
+                            <th class="py-2.5 px-3 text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaInventario" class="divide-y divide-slate-100">
+                        <tr><td colspan="7" class="text-center py-4 text-slate-400">Cargando inventario...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- PESTAÑA 3: CONTROL DE VENCIMIENTOS -->
+        <section id="pestanaVencimientos" class="hidden space-y-6">
+            <div class="flex items-center justify-between bg-white p-4 rounded-xl border border-slate-200">
+                <div class="flex items-center space-x-3">
+                    <label class="text-xs font-bold text-slate-700">Consultar lotes que vencen dentro de:</label>
+                    <input type="number" id="inputDiasVencimiento" value="7" min="1" max="365" class="w-20 border rounded px-2 py-1 text-xs font-mono font-bold text-center">
+                    <span class="text-xs text-slate-500">días</span>
+                </div>
+                <button onclick="cargarVencimientos()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-4 py-2 rounded-lg transition">
+                    Revisar Vencimientos
+                </button>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead>
+                        <tr class="bg-amber-50 text-amber-900 border-b">
+                            <th class="py-2.5 px-3">Producto</th>
+                            <th class="py-2.5 px-3">Categoría</th>
+                            <th class="py-2.5 px-3">Lote</th>
+                            <th class="py-2.5 px-3">Existencias</th>
+                            <th class="py-2.5 px-3">Fecha Vencimiento</th>
+                            <th class="py-2.5 px-3">Días Restantes</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaVencimientos" class="divide-y divide-slate-100">
+                        <tr><td colspan="6" class="text-center py-4 text-slate-400">Sin datos cargados.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Crear Producto -->
+    <div id="modalProducto" class="fixed inset-0 bg-slate-900/60 hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <h3 class="text-base font-bold text-slate-900">Crear Nuevo Producto</h3>
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="font-bold text-slate-600">Nombre del Producto:</label>
+                    <input id="prodNombre" type="text" class="w-full border rounded p-2 mt-1" placeholder="Ej. Leche Entera">
+                </div>
+                <div>
+                    <label class="font-bold text-slate-600">Precio ($):</label>
+                    <input id="prodPrecio" type="number" step="0.01" class="w-full border rounded p-2 mt-1" placeholder="3500">
+                </div>
+                <div>
+                    <label class="font-bold text-slate-600">Categoría:</label>
+                    <select id="prodCatId" class="w-full border rounded p-2 mt-1"></select>
+                </div>
+            </div>
+            <div class="flex justify-end space-x-2 pt-2">
+                <button onclick="cerrarModalProducto()" class="px-3 py-1.5 bg-slate-200 text-slate-700 text-xs rounded font-semibold">Cancelar</button>
+                <button onclick="guardarProducto()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs rounded font-semibold">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Crear Lote -->
+    <div id="modalLote" class="fixed inset-0 bg-slate-900/60 hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <h3 class="text-base font-bold text-slate-900">Crear Lote de Inventario</h3>
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="font-bold text-slate-600">Producto:</label>
+                    <select id="loteProdId" class="w-full border rounded p-2 mt-1"></select>
+                </div>
+                <div>
+                    <label class="font-bold text-slate-600">Número de Lote:</label>
+                    <input id="loteNumero" type="text" class="w-full border rounded p-2 mt-1" placeholder="LOT-001">
+                </div>
+                <div>
+                    <label class="font-bold text-slate-600">Cantidad Inicial:</label>
+                    <input id="loteCantidad" type="number" min="1" class="w-full border rounded p-2 mt-1" placeholder="10">
+                </div>
+                <div>
+                    <label class="font-bold text-slate-600">Fecha Vencimiento:</label>
+                    <input id="loteVencimiento" type="date" class="w-full border rounded p-2 mt-1">
+                </div>
+            </div>
+            <div class="flex justify-end space-x-2 pt-2">
+                <button onclick="cerrarModalLote()" class="px-3 py-1.5 bg-slate-200 text-slate-700 text-xs rounded font-semibold">Cancelar</button>
+                <button onclick="guardarLote()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs rounded font-semibold">Crear Lote</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Auth check
+        const authData = JSON.parse(sessionStorage.getItem('supermercado_auth') || 'null');
+        if (!authData || authData.user !== 'admin') {
+            alert('Acceso restringido a administradores. Inicie sesión como admin.');
+            window.location.href = '/index.html';
+        } else {
+            document.getElementById('adminUserTag').innerText = `${authData.user} (${authData.role})`;
+        }
+
+        function getAuthHeader() {
+            return 'Basic ' + btoa(`${authData.user}:${authData.pass}`);
+        }
+
+        function cerrarSesion() {
+            sessionStorage.removeItem('supermercado_auth');
+            window.location.href = '/index.html';
+        }
+
+        document.getElementById('inputFechaCierre').value = new Date().toISOString().slice(0, 10);
+
+        function cambiarPestana(pestana) {
+            document.getElementById('pestanaCierre').classList.add('hidden');
+            document.getElementById('pestanaInventario').classList.add('hidden');
+            document.getElementById('pestanaVencimientos').classList.add('hidden');
+
+            document.getElementById('tabBtnCierre').className = "px-3 py-1.5 text-xs font-semibold rounded text-indigo-200 hover:text-white";
+            document.getElementById('tabBtnInventario').className = "px-3 py-1.5 text-xs font-semibold rounded text-indigo-200 hover:text-white";
+            document.getElementById('tabBtnVencimientos').className = "px-3 py-1.5 text-xs font-semibold rounded text-indigo-200 hover:text-white";
+
+            if (pestana === 'cierre') {
+                document.getElementById('pestanaCierre').classList.remove('hidden');
+                document.getElementById('tabBtnCierre').className = "px-3 py-1.5 text-xs font-semibold rounded bg-indigo-700 text-white";
+                cargarCierre();
+            } else if (pestana === 'inventario') {
+                document.getElementById('pestanaInventario').classList.remove('hidden');
+                document.getElementById('tabBtnInventario').className = "px-3 py-1.5 text-xs font-semibold rounded bg-indigo-700 text-white";
+                cargarInventario();
+            } else if (pestana === 'vencimientos') {
+                document.getElementById('pestanaVencimientos').classList.remove('hidden');
+                document.getElementById('tabBtnVencimientos').className = "px-3 py-1.5 text-xs font-semibold rounded bg-indigo-700 text-white";
+                cargarVencimientos();
+            }
+        }
+
+        async function cargarCierre() {
+            const fecha = document.getElementById('inputFechaCierre').value;
+            const url = fecha ? `/api/v1/cierre?fecha=${fecha}` : '/api/v1/cierre';
+            try {
+                const res = await fetch(url, { headers: { 'Authorization': getAuthHeader() } });
+                if (res.status === 401) { cerrarSesion(); return; }
+                const data = await res.json();
+
+                document.getElementById('cierreTotalPesos').innerText = `$${Number(data.totalPesos || 0).toLocaleString()}`;
+                document.getElementById('cierreUnidades').innerText = data.totalUnidades || 0;
+                document.getElementById('cierreFecha').innerText = data.fecha;
+
+                const catDiv = document.getElementById('cierreCategorias');
+                const categorias = data.ventasPorCategoria || [];
+                if (!categorias.length) {
+                    catDiv.innerHTML = '<p class="text-xs text-slate-400">Sin ventas registradas en la jornada.</p>';
+                } else {
+                    catDiv.innerHTML = categorias.map(c => `
+                        <div class="flex justify-between items-center p-2.5 bg-slate-50 rounded-lg">
+                            <span class="font-semibold text-slate-800">${c.categoria}</span>
+                            <div class="text-right">
+                                <span class="font-mono font-bold text-indigo-600">$${Number(c.valor).toLocaleString()}</span>
+                                <span class="text-xs text-slate-400 ml-2">(${c.unidades} ud)</span>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+
+                const rankTbody = document.getElementById('cierreRanking');
+                if (!data.rankingProductos || !data.rankingProductos.length) {
+                    rankTbody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-slate-400">Sin datos de productos.</td></tr>';
+                } else {
+                    rankTbody.innerHTML = data.rankingProductos.map((p, idx) => `
+                        <tr class="hover:bg-slate-50">
+                            <td class="py-2 px-3 font-bold text-slate-500">#${idx + 1}</td>
+                            <td class="py-2 px-3 font-semibold text-slate-900">${p.nombre}</td>
+                            <td class="py-2 px-3 text-slate-500">${p.categoria}</td>
+                            <td class="py-2 px-3 text-right font-mono font-bold ${p.unidadesVendidas > 0 ? 'text-indigo-600' : 'text-slate-400'}">
+                                ${p.unidadesVendidas}
+                            </td>
+                        </tr>
+                    `).join('');
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function cargarInventario() {
+            const orden = document.getElementById('ordenFiltro').value;
+            try {
+                const res = await fetch(`/api/v1/lotes?orden=${orden}`, {
+                    headers: { 'Authorization': getAuthHeader() }
+                });
+                if (res.status === 401) { cerrarSesion(); return; }
+                const lotes = await res.json();
+                const tbody = document.getElementById('tablaInventario');
+                if (!lotes.length) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-slate-400">Sin lotes registrados.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = lotes.map(l => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-3 font-semibold text-slate-900">${l.nombreProducto}</td>
+                        <td class="py-2.5 px-3 text-slate-500">${l.categoria}</td>
+                        <td class="py-2.5 px-3 font-mono text-slate-600">${l.codigo}</td>
+                        <td class="py-2.5 px-3 font-mono">$${Number(l.precio || 0).toLocaleString()}</td>
+                        <td class="py-2.5 px-3 font-mono font-bold">${l.cantidad}</td>
+                        <td class="py-2.5 px-3 font-mono">${l.fechaVencimiento}</td>
+                        <td class="py-2.5 px-3 text-center space-x-1">
+                            <button onclick="ajustarStock(${l.id}, 1)" class="px-2 py-0.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded font-bold text-xs">+1</button>
+                            <button onclick="ajustarStock(${l.id}, 5)" class="px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded font-bold text-xs">+5</button>
+                            <button onclick="ajustarStock(${l.id}, -1)" class="px-2 py-0.5 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded font-bold text-xs">-1</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function ajustarStock(loteId, delta) {
+            try {
+                const res = await fetch(`/api/v1/lotes/${loteId}/stock`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': getAuthHeader()
+                    },
+                    body: JSON.stringify({ quantity: delta })
+                });
+                if (res.ok) {
+                    cargarInventario();
+                } else {
+                    const err = await res.json();
+                    alert(`Error: ${err.detalle || err.error || 'No se pudo actualizar stock'}`);
+                }
+            } catch (e) {
+                alert('Fallo de conexión');
+            }
+        }
+
+        async function cargarVencimientos() {
+            const dias = document.getElementById('inputDiasVencimiento').value || 7;
+            try {
+                const res = await fetch(`/api/v1/lotes/proximos-vencer?dias=${dias}`, {
+                    headers: { 'Authorization': getAuthHeader() }
+                });
+                if (res.status === 401) { cerrarSesion(); return; }
+                const lotes = await res.json();
+                const tbody = document.getElementById('tablaVencimientos');
+                if (!lotes.length) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-slate-400">No hay lotes con existencias que venzan en ese periodo.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = lotes.map(l => {
+                    const diasRest = l.diasParaVencer !== undefined ? l.diasParaVencer : Math.ceil((new Date(l.fechaVencimiento) - new Date()) / 86400000);
+                    return `
+                        <tr class="hover:bg-amber-50/50">
+                            <td class="py-2.5 px-3 font-semibold text-slate-900">${l.nombreProducto}</td>
+                            <td class="py-2.5 px-3 text-slate-500">${l.categoria}</td>
+                            <td class="py-2.5 px-3 font-mono text-slate-600">${l.codigo}</td>
+                            <td class="py-2.5 px-3 font-mono font-bold text-amber-900">${l.cantidad} unid.</td>
+                            <td class="py-2.5 px-3 font-mono">${l.fechaVencimiento}</td>
+                            <td class="py-2.5 px-3 font-mono font-bold text-rose-600">${diasRest <= 0 ? '¡Vencido!' : diasRest + ' días'}</td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // Modales
+        async function abrirModalProducto() {
+            try {
+                const res = await fetch('/api/v1/categorias', { headers: { 'Authorization': getAuthHeader() } });
+                const cats = await res.json();
+                const sel = document.getElementById('prodCatId');
+                sel.innerHTML = cats.map(c => `<option value="${c.id}">${c.id} - ${c.nombre}</option>`).join('');
+                document.getElementById('modalProducto').classList.remove('hidden');
+            } catch (e) {
+                alert('No se pudieron cargar las categorías');
+            }
+        }
+        function cerrarModalProducto() {
+            document.getElementById('modalProducto').classList.add('hidden');
+        }
+        async function guardarProducto() {
+            const nombre = document.getElementById('prodNombre').value.trim();
+            const precio = document.getElementById('prodPrecio').value;
+            const categoriaId = document.getElementById('prodCatId').value;
+            if (!nombre || !precio) { alert('Todos los campos son obligatorios'); return; }
+
+            const res = await fetch('/api/v1/productos', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': getAuthHeader()
+                },
+                body: JSON.stringify({ nombre, precio: parseFloat(precio), categoriaId: parseInt(categoriaId) })
+            });
+            if (res.ok) {
+                cerrarModalProducto();
+                document.getElementById('prodNombre').value = '';
+                document.getElementById('prodPrecio').value = '';
+                alert('Producto creado exitosamente');
+                cargarInventario();
+            } else {
+                const err = await res.json();
+                alert(`Error: ${err.detalle || err.error || 'No se pudo crear producto'}`);
+            }
+        }
+
+        async function abrirModalLote() {
+            try {
+                const res = await fetch('/api/v1/productos?ordenarPor=nombre', { headers: { 'Authorization': getAuthHeader() } });
+                const productos = await res.json();
+                const select = document.getElementById('loteProdId');
+                select.innerHTML = productos.map(p => `<option value="${p.id}">${p.nombre} ($${p.precio})</option>`).join('');
+                document.getElementById('modalLote').classList.remove('hidden');
+            } catch (e) {
+                alert('No se pudieron cargar los productos');
+            }
+        }
+        function cerrarModalLote() {
+            document.getElementById('modalLote').classList.add('hidden');
+        }
+        async function guardarLote() {
+            const productoId = document.getElementById('loteProdId').value;
+            const codigo = document.getElementById('loteNumero').value.trim();
+            const cantidad = document.getElementById('loteCantidad').value;
+            const fechaVencimiento = document.getElementById('loteVencimiento').value;
+            if (!codigo || !cantidad || !fechaVencimiento) { alert('Todos los campos son obligatorios'); return; }
+
+            const res = await fetch('/api/v1/lotes', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': getAuthHeader()
+                },
+                body: JSON.stringify({
+                    productoId: parseInt(productoId),
+                    codigo,
+                    cantidad: parseInt(cantidad),
+                    fechaVencimiento
+                })
+            });
+            if (res.ok) {
+                cerrarModalLote();
+                document.getElementById('loteNumero').value = '';
+                document.getElementById('loteCantidad').value = '';
+                document.getElementById('loteVencimiento').value = '';
+                alert('Lote creado exitosamente');
+                cargarInventario();
+            } else {
+                const err = await res.json();
+                alert(`Error: ${err.detalle || err.error || 'No se pudo crear lote'}`);
+            }
+        }
+
+        cargarCierre();
+    </script>
+</body>
+</html>
