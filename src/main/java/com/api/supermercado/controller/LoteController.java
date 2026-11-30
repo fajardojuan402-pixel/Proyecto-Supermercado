@@ -6,10 +6,13 @@ import com.api.supermercado.dto.response.LoteResponse;
 import com.api.supermercado.service.LoteService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -23,8 +26,16 @@ public class LoteController {
     }
 
     @GetMapping
-    public ResponseEntity<List<LoteResponse>> listar(@RequestParam(required = false) String orden) {
-        return ResponseEntity.ok(loteService.listarTodos(orden));
+    public ResponseEntity<List<LoteResponse>> listar(
+            @RequestParam(required = false) String orden,
+            @RequestParam(required = false) Long categoriaId,
+            @RequestParam(required = false) BigDecimal precioMin,
+            @RequestParam(required = false) BigDecimal precioMax,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate venceAntesDe) {
+        if (categoriaId == null && precioMin == null && precioMax == null && venceAntesDe == null) {
+            return ResponseEntity.ok(loteService.listarTodos(orden));
+        }
+        return ResponseEntity.ok(loteService.listarTodos(orden, categoriaId, precioMin, precioMax, venceAntesDe));
     }
 
     @PostMapping

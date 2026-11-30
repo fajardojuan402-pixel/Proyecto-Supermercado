@@ -92,16 +92,50 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Conciliación de Comprobantes -->
+            <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                    <h3 class="text-sm font-bold text-slate-900">Conciliación de Comprobantes del Día</h3>
+                    <span id="cierreConciliacionBadge" class="text-xs font-mono px-2.5 py-1 rounded bg-slate-100 text-slate-600">Sin verificar</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-500 border-b">
+                                <th class="py-2 px-3">Comprobante</th>
+                                <th class="py-2 px-3">Hora</th>
+                                <th class="py-2 px-3">Caja</th>
+                                <th class="py-2 px-3 text-right">Líneas</th>
+                                <th class="py-2 px-3 text-right">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cierreComprobantes" class="divide-y divide-slate-100">
+                            <tr><td colspan="5" class="text-center py-4 text-slate-400">Sin comprobantes en la jornada.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </section>
 
         <!-- PESTAÑA 2: INVENTARIO POR LOTES -->
         <section id="pestanaInventario" class="hidden space-y-6">
             <div class="flex flex-wrap justify-between items-center gap-4 bg-white p-4 rounded-xl border border-slate-200">
-                <div class="flex items-center space-x-3">
-                    <label class="text-xs font-bold text-slate-600">Ordenar por:</label>
+                <div class="flex flex-wrap items-center gap-2">
+                    <label class="text-xs font-bold text-slate-600">Categoría:</label>
+                    <select id="categoriaFiltro" onchange="cargarInventario()" class="text-xs border rounded p-1.5">
+                        <option value="">Todas</option>
+                    </select>
+                    <label class="text-xs font-bold text-slate-600">Precio:</label>
+                    <input id="precioMinFiltro" type="number" min="0" step="100" placeholder="Mín" class="w-20 text-xs border rounded p-1.5 font-mono" />
+                    <input id="precioMaxFiltro" type="number" min="0" step="100" placeholder="Máx" class="w-20 text-xs border rounded p-1.5 font-mono" />
+                    <label class="text-xs font-bold text-slate-600">Vence hasta:</label>
+                    <input id="venceAntesFiltro" type="date" class="text-xs border rounded p-1.5 font-mono" />
+                    <label class="text-xs font-bold text-slate-600">Ordenar:</label>
                     <select id="ordenFiltro" onchange="cargarInventario()" class="text-xs border rounded p-1.5">
                         <option value="vencimiento">Vencimiento</option>
-                        <option value="precio">Precio</option>
+                        <option value="precio">Precio (menor)</option>
+                        <option value="preciodesc">Precio (mayor)</option>
                         <option value="categoria">Categoría</option>
                     </select>
                     <button onclick="cargarInventario()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-1.5 rounded transition">
@@ -322,15 +356,65 @@
                         </tr>
                     `).join('');
                 }
+
+                const totalCab = Number(data.totalPesos || 0);
+                const totalLin = Number(data.totalConciliadoPorLineas || 0);
+                const concBadge = document.getElementById('cierreConciliacionBadge');
+                const cuadra = Math.abs(totalCab - totalLin) < 0.01;
+                concBadge.className = `text-xs font-mono px-2.5 py-1 rounded font-bold ${cuadra ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`;
+                concBadge.innerText = cuadra
+                    ? `CUADRADO: Cabeceras $${totalCab.toLocaleString()} == Líneas $${totalLin.toLocaleString()}`
+                    : `DESCUADRE: Cabeceras $${totalCab.toLocaleString()} vs Líneas $${totalLin.toLocaleString()}`;
+
+                const compTbody = document.getElementById('cierreComprobantes');
+                const comprobantes = data.comprobantes || [];
+                if (!comprobantes.length) {
+                    compTbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-slate-400">Sin comprobantes en la jornada.</td></tr>';
+                } else {
+                    compTbody.innerHTML = comprobantes.map(v => `
+                        <tr class="hover:bg-slate-50">
+                            <td class="py-2 px-3 font-mono font-bold text-slate-800">#${Number(v.id)}</td>
+                            <td class="py-2 px-3 font-mono text-slate-500">${escapeHtml(new Date(v.fechaVenta).toLocaleTimeString())}</td>
+                            <td class="py-2 px-3 font-mono text-slate-700">${escapeHtml(v.caja)}</td>
+                            <td class="py-2 px-3 text-right font-mono">${Number(v.cantidadLineas)}</td>
+                            <td class="py-2 px-3 text-right font-mono font-bold text-indigo-600">$${Number(v.total || 0).toLocaleString()}</td>
+                        </tr>
+                    `).join('');
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function cargarCategoriasFiltro() {
+            const sel = document.getElementById('categoriaFiltro');
+            if (sel.options.length > 1) return;
+            try {
+                const res = await fetch('/api/v1/categorias', { headers: { 'Authorization': getAuthHeader() } });
+                if (!res.ok) return;
+                const cats = await res.json();
+                sel.innerHTML = '<option value="">Todas</option>' +
+                    cats.map(c => `<option value="${Number(c.id)}">${escapeHtml(c.nombre)}</option>`).join('');
             } catch (e) {
                 console.error(e);
             }
         }
 
         async function cargarInventario() {
-            const orden = document.getElementById('ordenFiltro').value;
+            await cargarCategoriasFiltro();
+            const params = new URLSearchParams();
+            params.set('orden', document.getElementById('ordenFiltro').value);
+            const categoriaId = document.getElementById('categoriaFiltro').value;
+            const precioMin = document.getElementById('precioMinFiltro').value;
+            const precioMax = document.getElementById('precioMaxFiltro').value;
+            const venceAntesDe = document.getElementById('venceAntesFiltro').value;
+            if (categoriaId) params.set('categoriaId', categoriaId);
+            if (precioMin) params.set('precioMin', precioMin);
+            if (precioMax) params.set('precioMax', precioMax);
+            if (venceAntesDe) params.set('venceAntesDe', venceAntesDe);
+
             try {
-                const res = await fetch(`/api/v1/lotes?orden=${orden}`, {
+                const res = await fetch(`/api/v1/lotes?${params.toString()}`, {
                     headers: { 'Authorization': getAuthHeader() }
                 });
                 if (res.status === 401) { cerrarSesion(); return; }

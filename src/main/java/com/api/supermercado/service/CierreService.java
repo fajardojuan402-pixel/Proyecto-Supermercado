@@ -1,6 +1,7 @@
 package com.api.supermercado.service;
 
 import com.api.supermercado.dto.response.CierreJornadaResponse;
+import com.api.supermercado.dto.response.CierreJornadaResponse.ComprobanteCierreResponse;
 import com.api.supermercado.dto.response.CierreJornadaResponse.RankingProductoResponse;
 import com.api.supermercado.dto.response.CierreJornadaResponse.VentaCategoriaResponse;
 import com.api.supermercado.repository.LineaVentaRepository;
@@ -11,7 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.List;
 
 @Service
@@ -29,13 +29,13 @@ public class CierreService {
 
     /**
      * Cierre de jornada para una fecha dada (por defecto hoy).
-     * Devuelve totales, ventas por categoría y ranking de productos.
+     * Devuelve totales, conciliación de comprobantes, ventas por categoría y ranking de productos.
      */
     public CierreJornadaResponse cerrarJornada(LocalDate fecha) {
         LocalDateTime desde = fecha.atStartOfDay();
-        LocalDateTime hasta = fecha.atTime(LocalTime.MAX);
+        LocalDateTime hasta = fecha.plusDays(1).atStartOfDay();
 
-        // Total en pesos
+        // Total en pesos (cabecera de comprobantes)
         BigDecimal totalPesos = ventaRepository.sumTotalEnRango(desde, hasta);
 
         // Ventas por categoría
@@ -47,8 +47,11 @@ public class CierreService {
                         (BigDecimal) r[2]
                 )).toList();
 
-        // Total unidades
+        // Total unidades y suma conciliada desde líneas de detalle
         long totalUnidades = ventasCat.stream().mapToLong(VentaCategoriaResponse::unidades).sum();
+        BigDecimal totalConciliadoPorLineas = ventasCat.stream()
+                .map(VentaCategoriaResponse::valor)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         // Ranking de productos (todos, incluidos con 0 ventas)
         List<Object[]> prodRows = lineaVentaRepository.rankingProductos(desde, hasta);
@@ -61,6 +64,19 @@ public class CierreService {
                         (BigDecimal) r[4]
                 )).toList();
 
-        return new CierreJornadaResponse(fecha, totalPesos, totalUnidades, ventasCat, ranking);
+        // Comprobantes del día para conciliación directa por el administrador
+        List<ComprobanteCierreResponse> comprobantes = ventaRepository.findEnRangoConLineas(desde, hasta)
+                .stream()
+                .map(v -> new ComprobanteCierreResponse(
+                        v.getId(),
+                        v.getFechaVenta(),
+                        v.getCaja(),
+                        v.getTotal(),
+                        v.getLineas().size()))
+                .toList();
+
+        return new CierreJornadaResponse(
+                fecha, totalPesos, totalUnidades, ventasCat, ranking,
+                totalConciliadoPorLineas, comprobantes);
     }
 }

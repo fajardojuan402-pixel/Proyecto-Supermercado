@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -66,19 +67,32 @@ public class ProductoService {
         };
 
         Sort sort = switch (ordenarPor == null ? "" : ordenarPor.toLowerCase()) {
-            case "precio"  -> Sort.by("precio");
+            case "precio"     -> Sort.by("precio");
             case "preciodesc" -> Sort.by(Sort.Direction.DESC, "precio");
-            default        -> Sort.by("nombre");
+            default           -> Sort.by("nombre");
         };
 
-        // eager-load categoría y lotes para calcular stock sin N+1
-        return productoRepository.findAll(spec, sort).stream()
+        List<ProductoEntity> productos = productoRepository.findAll(spec, sort);
+        if ("vencimiento".equalsIgnoreCase(ordenarPor)) {
+            productos = productos.stream()
+                    .sorted(Comparator.comparing(this::proximoVencimientoDisponible))
+                    .toList();
+        }
+        return productos.stream()
                 .map(this::toResponse)
                 .toList();
     }
 
+    private LocalDate proximoVencimientoDisponible(ProductoEntity p) {
+        return p.getLotes().stream()
+                .filter(l -> l.getCantidad() != null && l.getCantidad() > 0)
+                .map(l -> l.getFechaVencimiento())
+                .min(LocalDate::compareTo)
+                .orElse(LocalDate.MAX);
+    }
+
     public ProductoResponse obtenerPorId(Long id) {
-        return productoRepository.findById(id)
+        return productoRepository.findWithDetallesById(id)
                 .map(this::toResponse)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Producto no encontrado: " + id));
     }
@@ -97,7 +111,7 @@ public class ProductoService {
 
     @Transactional
     public ProductoResponse actualizar(Long id, ActualizarProductoRequest req) {
-        ProductoEntity p = productoRepository.findById(id)
+        ProductoEntity p = productoRepository.findWithDetallesById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Producto no encontrado: " + id));
         p.setNombre(req.nombre());
         p.setPrecio(req.precio());

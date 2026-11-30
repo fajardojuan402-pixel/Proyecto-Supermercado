@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -184,5 +185,37 @@ class VentaServiceTest {
 
         // CAJA-01: 1 venta guardada; CAJA-02: 0 ventas guardadas
         verify(ventaRepository, never()).save(any());
+    }
+
+    // ── 6. Prevención de deadlock y consolidación de líneas repetidas ────
+
+    @Test
+    @DisplayName("Ordena bloqueos por loteId ascendente y consolida líneas duplicadas")
+    void ordenaBloqueosPorLoteId_yConsolidaDuplicados() {
+        when(loteRepository.findByIdWithLock(1L)).thenReturn(Optional.of(loteYogur));
+        when(loteRepository.findByIdWithLock(2L)).thenReturn(Optional.of(lotePan));
+        when(ventaRepository.save(any())).thenAnswer(inv -> {
+            VentaEntity v = inv.getArgument(0);
+            v.setId(20L);
+            return v;
+        });
+
+        // Solicitud llega en orden inverso (2L primero, 1L después y 1L repetido)
+        CrearVentaRequest req = new CrearVentaRequest("CAJA-01", List.of(
+                new VentaLineaRequest(2L, 1),
+                new VentaLineaRequest(1L, 2),
+                new VentaLineaRequest(1L, 1)
+        ));
+
+        VentaResponse resp = ventaService.crearVenta(req);
+
+        InOrder inOrder = inOrder(loteRepository);
+        inOrder.verify(loteRepository).findByIdWithLock(1L);
+        inOrder.verify(loteRepository).findByIdWithLock(2L);
+
+        assertEquals(2, loteYogur.getCantidad()); // 5 - (2+1)
+        assertEquals(3, lotePan.getCantidad());   // 4 - 1
+        assertEquals(new BigDecimal("11000.00"), resp.total());
+        assertEquals(2, resp.lineas().size());
     }
 }
