@@ -8,6 +8,13 @@
 :8080 {
 	encode gzip
 
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
 	# ── API: balanceo round-robin entre las dos instancias ──
 	handle /api/* {
 		reverse_proxy api-a:8080 api-b:8080 {

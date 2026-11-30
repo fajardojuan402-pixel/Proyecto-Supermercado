@@ -49,6 +49,9 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
 
+                // Identidad del usuario autenticado
+                .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").hasAnyRole("ADMIN","CAJERO")
+
                 // Cierre de jornada: solo ADMIN
                 .requestMatchers("/api/v1/cierre/**").hasRole("ADMIN")
 
@@ -61,7 +64,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PUT,    "/api/v1/productos/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/productos/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST,   "/api/v1/lotes/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT,    "/api/v1/lotes/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PATCH,  "/api/v1/lotes/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/lotes/**").hasRole("ADMIN")
 
                 // Consultas de catálogo e inventario: ADMIN y CAJERO
                 .requestMatchers(HttpMethod.GET, "/api/v1/categorias/**").hasAnyRole("ADMIN","CAJERO")

@@ -1,5 +1,6 @@
 package com.api.supermercado.service;
 
+import com.api.supermercado.dto.request.ActualizarLoteRequest;
 import com.api.supermercado.dto.request.CrearLoteRequest;
 import com.api.supermercado.dto.response.LoteResponse;
 import com.api.supermercado.exception.RecursoNoEncontradoException;
@@ -8,12 +9,16 @@ import com.api.supermercado.model.LoteEntity;
 import com.api.supermercado.model.ProductoEntity;
 import com.api.supermercado.repository.LoteRepository;
 import com.api.supermercado.repository.ProductoRepository;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -58,13 +63,43 @@ public class LoteService {
     }
 
     public List<LoteResponse> listarTodos(String orden) {
-        Sort sort = switch (orden != null ? orden.toLowerCase() : "") {
-            case "precio"     -> Sort.by("producto.precio");
-            case "categoria"  -> Sort.by("producto.categoria.nombre");
-            case "vencimiento"-> Sort.by("fechaVencimiento");
-            default           -> Sort.by("id");
+        return listarTodos(orden, null, null, null, null);
+    }
+
+    /**
+     * Lista lotes con filtrado dinámico por categoría, rango de precio y fecha máxima de vencimiento,
+     * más ordenamiento por precio, categoría o vencimiento.
+     */
+    public List<LoteResponse> listarTodos(String orden,
+                                          Long categoriaId,
+                                          BigDecimal precioMin,
+                                          BigDecimal precioMax,
+                                          LocalDate venceAntesDe) {
+        Specification<LoteEntity> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (categoriaId != null) {
+                predicates.add(cb.equal(root.get("producto").get("categoria").get("id"), categoriaId));
+            }
+            if (precioMin != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("producto").get("precio"), precioMin));
+            }
+            if (precioMax != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("producto").get("precio"), precioMax));
+            }
+            if (venceAntesDe != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("fechaVencimiento"), venceAntesDe));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
         };
-        return loteRepository.findAll(sort).stream().map(this::toResponse).toList();
+
+        Sort sort = switch (orden != null ? orden.toLowerCase() : "") {
+            case "precio"      -> Sort.by("producto.precio");
+            case "preciodesc"  -> Sort.by(Sort.Direction.DESC, "producto.precio");
+            case "categoria"   -> Sort.by("producto.categoria.nombre");
+            case "vencimiento" -> Sort.by("fechaVencimiento");
+            default            -> Sort.by("id");
+        };
+        return loteRepository.findAll(spec, sort).stream().map(this::toResponse).toList();
     }
 
     /**
@@ -78,7 +113,7 @@ public class LoteService {
 
     @Transactional
     public LoteResponse ajustarStock(Long id, int delta) {
-        LoteEntity l = loteRepository.findById(id)
+        LoteEntity l = loteRepository.findByIdWithLock(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Lote no encontrado: " + id));
         int nuevo = l.getCantidad() + delta;
         if (nuevo < 0) {
@@ -86,5 +121,30 @@ public class LoteService {
         }
         l.setCantidad(nuevo);
         return toResponse(l);
+    }
+
+    /**
+     * Actualiza un lote adquiriendo bloqueo pesimista para evitar sobreescribir
+     * descuentos concurrentes realizados desde caja.
+     */
+    @Transactional
+    public LoteResponse actualizar(Long id, ActualizarLoteRequest req) {
+        LoteEntity l = loteRepository.findByIdWithLock(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Lote no encontrado: " + id));
+        ProductoEntity p = productoRepository.findById(req.productoId())
+                .orElseThrow(() -> new RecursoNoEncontradoException("Producto no encontrado: " + req.productoId()));
+        l.setProducto(p);
+        l.setCodigo(req.codigo().trim());
+        l.setCantidad(req.cantidad());
+        l.setFechaVencimiento(req.fechaVencimiento());
+        return toResponse(l);
+    }
+
+    @Transactional
+    public void eliminar(Long id) {
+        if (!loteRepository.existsById(id)) {
+            throw new RecursoNoEncontradoException("Lote no encontrado: " + id);
+        }
+        loteRepository.deleteById(id);
     }
 }

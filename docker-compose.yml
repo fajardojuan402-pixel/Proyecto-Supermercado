@@ -10,34 +10,30 @@ services:
     container_name: supermercado-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: supermercado
-      POSTGRES_USER: curso
-      POSTGRES_PASSWORD: solo-laboratorio
-    ports:
-      - "5432:5432"
+      POSTGRES_DB: ${POSTGRES_DB:-supermercado}
+      POSTGRES_USER: ${POSTGRES_USER:-curso}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definir POSTGRES_PASSWORD en .env}
     volumes:
       - supermercado_pg:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U curso -d supermercado"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-curso} -d ${POSTGRES_DB:-supermercado}"]
       interval: 5s
       timeout: 3s
       retries: 10
 
-  # ── Migraciones SQL (psql directo, sin Flyway) ───────────
+  # ── Migraciones Flyway (ejecución única previa a las APIs) ─
   migracion:
-    image: postgres:17-alpine
+    image: flyway/flyway:10-alpine
     container_name: supermercado-migracion
     restart: "no"
-    environment:
-      PGPASSWORD: solo-laboratorio
     volumes:
-      - ./src/main/resources/db/migration:/migrations:ro
+      - ./src/main/resources/db/migration:/flyway/sql:ro
     command:
-      - sh
-      - -c
-      - |
-        psql postgresql://curso@postgres:5432/supermercado --set=ON_ERROR_STOP=1 -f /migrations/V1__crear_tablas.sql
-        psql postgresql://curso@postgres:5432/supermercado --set=ON_ERROR_STOP=1 -f /migrations/V2__datos_semilla.sql
+      - -url=jdbc:postgresql://postgres:5432/${POSTGRES_DB:-supermercado}
+      - -user=${POSTGRES_USER:-curso}
+      - -password=${POSTGRES_PASSWORD:?Definir POSTGRES_PASSWORD en .env}
+      - -connectRetries=10
+      - migrate
     depends_on:
       postgres:
         condition: service_healthy
@@ -48,15 +44,15 @@ services:
     container_name: supermercado-api-a
     restart: unless-stopped
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/supermercado
-      SPRING_DATASOURCE_USERNAME: curso
-      SPRING_DATASOURCE_PASSWORD: solo-laboratorio
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-supermercado}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-curso}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Definir POSTGRES_PASSWORD en .env}
       SPRING_FLYWAY_ENABLED: "false"
       PORT: 8080
-      ADMIN_USERNAME: admin
-      ADMIN_PASSWORD: admin123
-      CAJERO_USERNAME: cajero
-      CAJERO_PASSWORD: cajero123
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Definir ADMIN_PASSWORD en .env}
+      CAJERO_USERNAME: ${CAJERO_USERNAME:-cajero}
+      CAJERO_PASSWORD: ${CAJERO_PASSWORD:?Definir CAJERO_PASSWORD en .env}
     expose:
       - "8080"
     depends_on:
@@ -71,15 +67,15 @@ services:
     container_name: supermercado-api-b
     restart: unless-stopped
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/supermercado
-      SPRING_DATASOURCE_USERNAME: curso
-      SPRING_DATASOURCE_PASSWORD: solo-laboratorio
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-supermercado}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-curso}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Definir POSTGRES_PASSWORD en .env}
       SPRING_FLYWAY_ENABLED: "false"
       PORT: 8080
-      ADMIN_USERNAME: admin
-      ADMIN_PASSWORD: admin123
-      CAJERO_USERNAME: cajero
-      CAJERO_PASSWORD: cajero123
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Definir ADMIN_PASSWORD en .env}
+      CAJERO_USERNAME: ${CAJERO_USERNAME:-cajero}
+      CAJERO_PASSWORD: ${CAJERO_PASSWORD:?Definir CAJERO_PASSWORD en .env}
     expose:
       - "8080"
     depends_on:

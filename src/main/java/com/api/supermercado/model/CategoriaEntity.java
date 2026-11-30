@@ -20,7 +20,7 @@ public class CategoriaEntity {
     private String nombre;
 
     @Builder.Default
-    @OneToMany(mappedBy = "categoria", cascade = CascadeType.ALL)
+    @OneToMany(mappedBy = "categoria")
     private List<ProductoEntity> productos = new ArrayList<>();
 
     @Override
