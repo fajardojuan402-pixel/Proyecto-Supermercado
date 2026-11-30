@@ -5,6 +5,8 @@
 Sistema transaccional para punto de venta y administración de supermercado con control de lotes, fechas de vencimiento, conciliación diaria de comprobantes y control de concurrencia sobre la última unidad.
 
 > 📐 **Decisiones de arquitectura, comparativa de concurrencia y diagramas C4 / UML:** ver [docs/ADR-001-arquitectura-y-concurrencia.md](docs/ADR-001-arquitectura-y-concurrencia.md).
+>
+> 🗺️ **Roadmap comercial (trabajo futuro post-entrega):** ver [docs/ROADMAP-producto-futuro.md](docs/ROADMAP-producto-futuro.md).
 
 ---
 
