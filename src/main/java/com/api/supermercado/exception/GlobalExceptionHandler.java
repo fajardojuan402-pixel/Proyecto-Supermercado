@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.LocalDateTime;
@@ -39,6 +40,13 @@ public class GlobalExceptionHandler {
                 .reduce((a, b) -> a + "; " + b)
                 .orElse("Datos inválidos");
         return build(HttpStatus.BAD_REQUEST, "Datos inválidos", detalle, req);
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse> handleMethodValidation(
+            HandlerMethodValidationException ex, HttpServletRequest req) {
+        return build(HttpStatus.BAD_REQUEST, "Parámetro inválido",
+                "Uno o más parámetros de la solicitud no cumplen las restricciones.", req);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

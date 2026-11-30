@@ -61,6 +61,15 @@ class ControllerSecurityAndValidationTest {
     }
 
     @Test
+    @DisplayName("GET /api/v1/lotes/proximos-vencer con dias=0 devuelve 400 Bad Request")
+    void proximosVencer_diasInvalidos_devuelve400() throws Exception {
+        mockMvc.perform(get("/api/v1/lotes/proximos-vencer?dias=0")
+                        .with(httpBasic("jefe", "test-admin-pass")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Parámetro inválido"));
+    }
+
+    @Test
     @DisplayName("PATCH /api/v1/lotes/{id}/stock valida DTO obligatorio")
     void ajustarStock_rechazaSinCantidad() throws Exception {
         mockMvc.perform(patch("/api/v1/lotes/1/stock")
