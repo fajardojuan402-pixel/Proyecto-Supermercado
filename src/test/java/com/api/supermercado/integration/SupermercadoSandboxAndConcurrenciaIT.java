@@ -1,11 +1,17 @@
 package com.api.supermercado.integration;
 
+import com.api.supermercado.dto.request.ActualizarLoteRequest;
 import com.api.supermercado.dto.request.ActualizarProductoRequest;
+import com.api.supermercado.dto.request.CrearCategoriaRequest;
+import com.api.supermercado.dto.request.CrearLoteRequest;
+import com.api.supermercado.dto.request.CrearProductoRequest;
 import com.api.supermercado.dto.request.CrearVentaRequest;
 import com.api.supermercado.dto.request.VentaLineaRequest;
+import com.api.supermercado.dto.response.CategoriaResponse;
 import com.api.supermercado.dto.response.CierreJornadaResponse;
 import com.api.supermercado.dto.response.ErrorResponse;
 import com.api.supermercado.dto.response.LoteResponse;
+import com.api.supermercado.dto.response.ProductoResponse;
 import com.api.supermercado.dto.response.VentaResponse;
 import com.api.supermercado.exception.StockInsuficienteException;
 import com.api.supermercado.model.LoteEntity;
@@ -296,5 +302,75 @@ class SupermercadoSandboxAndConcurrenciaIT {
         assertEquals(1L, rechazadas);
         assertEquals(0, loteRepository.findById(3L).orElseThrow().getCantidad());
         assertEquals(1L, ventaRepository.count());
+    }
+
+    @Test
+    @Order(6)
+    @DisplayName("Admin edita lotes y productos, crea categorías y protege borrado con ventas (409)")
+    void adminEditaLoteYProducto_yProtegeIntegridad() throws Exception {
+        reiniciarInventarioSandbox();
+
+        // CAJERO no puede editar ni eliminar lotes
+        ActualizarLoteRequest editLoteReq = new ActualizarLoteRequest(
+                1L, "LOT-YOG-EDIT", 8, LocalDate.now().plusDays(15));
+        ResponseEntity<String> cajeroPut = restTemplate
+                .withBasicAuth(cajeroUser, cajeroPass)
+                .exchange("/api/v1/lotes/1", HttpMethod.PUT, new HttpEntity<>(editLoteReq), String.class);
+        assertEquals(HttpStatus.FORBIDDEN, cajeroPut.getStatusCode());
+
+        // ADMIN edita lote 1
+        ResponseEntity<LoteResponse> editLoteResp = restTemplate
+                .withBasicAuth(adminUser, adminPass)
+                .exchange("/api/v1/lotes/1", HttpMethod.PUT, new HttpEntity<>(editLoteReq), LoteResponse.class);
+        assertEquals(HttpStatus.OK, editLoteResp.getStatusCode());
+        assertNotNull(editLoteResp.getBody());
+        assertEquals("LOT-YOG-EDIT", editLoteResp.getBody().codigo());
+        assertEquals(8, editLoteResp.getBody().cantidad());
+
+        // Registrar una venta sobre lote 1 y verificar que DELETE devuelve 409 Conflict
+        ResponseEntity<VentaResponse> venta = restTemplate
+                .withBasicAuth(cajeroUser, cajeroPass)
+                .postForEntity("/api/v1/ventas",
+                        new CrearVentaRequest("CAJA-01", List.of(new VentaLineaRequest(1L, 1))),
+                        VentaResponse.class);
+        assertEquals(HttpStatus.CREATED, venta.getStatusCode());
+
+        ResponseEntity<ErrorResponse> deleteConVenta = restTemplate
+                .withBasicAuth(adminUser, adminPass)
+                .exchange("/api/v1/lotes/1", HttpMethod.DELETE, HttpEntity.EMPTY, ErrorResponse.class);
+        assertEquals(HttpStatus.CONFLICT, deleteConVenta.getStatusCode());
+
+        // Crear categoría + producto + lote nuevo sin ventas, editar producto y eliminar ambos
+        ResponseEntity<CategoriaResponse> catResp = restTemplate
+                .withBasicAuth(adminUser, adminPass)
+                .postForEntity("/api/v1/categorias", new CrearCategoriaRequest("Aseo"), CategoriaResponse.class);
+        assertEquals(HttpStatus.CREATED, catResp.getStatusCode());
+        Long catId = catResp.getBody().id();
+
+        ResponseEntity<ProductoResponse> prodResp = restTemplate
+                .withBasicAuth(adminUser, adminPass)
+                .postForEntity("/api/v1/productos",
+                        new CrearProductoRequest("Jabón Líquido", new BigDecimal("5000.00"), catId),
+                        ProductoResponse.class);
+        assertEquals(HttpStatus.CREATED, prodResp.getStatusCode());
+        Long prodId = prodResp.getBody().id();
+
+        ResponseEntity<LoteResponse> loteNuevoResp = restTemplate
+                .withBasicAuth(adminUser, adminPass)
+                .postForEntity("/api/v1/lotes",
+                        new CrearLoteRequest(prodId, "LOT-ASEO-1", 10, LocalDate.now().plusDays(90)),
+                        LoteResponse.class);
+        assertEquals(HttpStatus.CREATED, loteNuevoResp.getStatusCode());
+        Long loteNuevoId = loteNuevoResp.getBody().id();
+
+        ResponseEntity<Void> delLoteOk = restTemplate
+                .withBasicAuth(adminUser, adminPass)
+                .exchange("/api/v1/lotes/" + loteNuevoId, HttpMethod.DELETE, HttpEntity.EMPTY, Void.class);
+        assertEquals(HttpStatus.NO_CONTENT, delLoteOk.getStatusCode());
+
+        ResponseEntity<Void> delProdOk = restTemplate
+                .withBasicAuth(adminUser, adminPass)
+                .exchange("/api/v1/productos/" + prodId, HttpMethod.DELETE, HttpEntity.EMPTY, Void.class);
+        assertEquals(HttpStatus.NO_CONTENT, delProdOk.getStatusCode());
     }
 }

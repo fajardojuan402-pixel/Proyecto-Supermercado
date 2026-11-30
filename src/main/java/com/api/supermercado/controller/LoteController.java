@@ -1,6 +1,7 @@
 package com.api.supermercado.controller;
 
 import com.api.supermercado.dto.request.AjustarStockRequest;
+import com.api.supermercado.dto.request.ActualizarLoteRequest;
 import com.api.supermercado.dto.request.CrearLoteRequest;
 import com.api.supermercado.dto.response.LoteResponse;
 import com.api.supermercado.service.LoteService;
@@ -54,5 +55,18 @@ public class LoteController {
             @PathVariable Long id,
             @RequestBody @Valid AjustarStockRequest body) {
         return ResponseEntity.ok(loteService.ajustarStock(id, body.cantidad()));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<LoteResponse> actualizar(
+            @PathVariable Long id,
+            @RequestBody @Valid ActualizarLoteRequest req) {
+        return ResponseEntity.ok(loteService.actualizar(id, req));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
+        loteService.eliminar(id);
+        return ResponseEntity.noContent().build();
     }
 }

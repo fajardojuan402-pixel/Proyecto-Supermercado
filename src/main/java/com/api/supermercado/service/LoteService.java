@@ -1,5 +1,6 @@
 package com.api.supermercado.service;
 
+import com.api.supermercado.dto.request.ActualizarLoteRequest;
 import com.api.supermercado.dto.request.CrearLoteRequest;
 import com.api.supermercado.dto.response.LoteResponse;
 import com.api.supermercado.exception.RecursoNoEncontradoException;
@@ -112,7 +113,7 @@ public class LoteService {
 
     @Transactional
     public LoteResponse ajustarStock(Long id, int delta) {
-        LoteEntity l = loteRepository.findById(id)
+        LoteEntity l = loteRepository.findByIdWithLock(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Lote no encontrado: " + id));
         int nuevo = l.getCantidad() + delta;
         if (nuevo < 0) {
@@ -120,5 +121,30 @@ public class LoteService {
         }
         l.setCantidad(nuevo);
         return toResponse(l);
+    }
+
+    /**
+     * Actualiza un lote adquiriendo bloqueo pesimista para evitar sobreescribir
+     * descuentos concurrentes realizados desde caja.
+     */
+    @Transactional
+    public LoteResponse actualizar(Long id, ActualizarLoteRequest req) {
+        LoteEntity l = loteRepository.findByIdWithLock(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Lote no encontrado: " + id));
+        ProductoEntity p = productoRepository.findById(req.productoId())
+                .orElseThrow(() -> new RecursoNoEncontradoException("Producto no encontrado: " + req.productoId()));
+        l.setProducto(p);
+        l.setCodigo(req.codigo().trim());
+        l.setCantidad(req.cantidad());
+        l.setFechaVencimiento(req.fechaVencimiento());
+        return toResponse(l);
+    }
+
+    @Transactional
+    public void eliminar(Long id) {
+        if (!loteRepository.existsById(id)) {
+            throw new RecursoNoEncontradoException("Lote no encontrado: " + id);
+        }
+        loteRepository.deleteById(id);
     }
 }

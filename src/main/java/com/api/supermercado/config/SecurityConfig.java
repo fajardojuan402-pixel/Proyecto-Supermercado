@@ -64,7 +64,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PUT,    "/api/v1/productos/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/productos/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST,   "/api/v1/lotes/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT,    "/api/v1/lotes/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PATCH,  "/api/v1/lotes/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/lotes/**").hasRole("ADMIN")
 
                 // Consultas de catálogo e inventario: ADMIN y CAJERO
                 .requestMatchers(HttpMethod.GET, "/api/v1/categorias/**").hasAnyRole("ADMIN","CAJERO")

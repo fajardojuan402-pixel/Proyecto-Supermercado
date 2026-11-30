@@ -18,8 +18,10 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -97,5 +99,29 @@ class ControllerSecurityAndValidationTest {
                         .content("{\"quantity\": 1}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("Conflicto de integridad"));
+    }
+
+    @Test
+    @DisplayName("CAJERO recibe 403 en PUT y DELETE de lotes; ADMIN recibe 400 con cantidad negativa")
+    void editarYEliminarLote_reglasDeSeguridadYValidacion() throws Exception {
+        String bodyValido = "{\"productoId\":1,\"codigo\":\"LOT-X\",\"cantidad\":5,\"fechaVencimiento\":\"2027-01-01\"}";
+
+        mockMvc.perform(put("/api/v1/lotes/1")
+                        .with(httpBasic("operador", "test-cajero-pass"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(bodyValido))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/v1/lotes/1")
+                        .with(httpBasic("operador", "test-cajero-pass")))
+                .andExpect(status().isForbidden());
+
+        String bodyInvalido = "{\"productoId\":1,\"codigo\":\"\",\"cantidad\":-1,\"fechaVencimiento\":\"2027-01-01\"}";
+        mockMvc.perform(put("/api/v1/lotes/1")
+                        .with(httpBasic("jefe", "test-admin-pass"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(bodyInvalido))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Datos inválidos"));
     }
 }
