@@ -106,6 +106,54 @@ public class VentaService {
         return toResponse(guardada);
     }
 
+    /**
+     * Alternativa B (comparativa ADR): descuento atómico condicional
+     * {@code UPDATE lotes SET cantidad = cantidad - :n WHERE id = :id AND cantidad >= :n}.
+     * Si alguna línea no actualiza filas, verifica si el lote existe o no tiene stock y
+     * la transacción hace rollback completo de toda la venta.
+     */
+    @Transactional
+    public VentaResponse crearVentaConActualizacionCondicional(CrearVentaRequest request) {
+        Map<Long, Integer> cantidadesPorLote = new LinkedHashMap<>();
+        for (VentaLineaRequest linea : request.lineas()) {
+            cantidadesPorLote.merge(linea.loteId(), linea.cantidad(), Integer::sum);
+        }
+
+        List<Long> loteIdsOrdenados = cantidadesPorLote.keySet().stream().sorted().toList();
+        for (Long loteId : loteIdsOrdenados) {
+            int solicitada = cantidadesPorLote.get(loteId);
+            int actualizadas = loteRepository.descontarSiHayStock(loteId, solicitada);
+            if (actualizadas == 0) {
+                LoteEntity actual = loteRepository.findById(loteId)
+                        .orElseThrow(() -> new RecursoNoEncontradoException(
+                                "Lote no encontrado con ID: " + loteId));
+                throw new StockInsuficienteException(
+                        "Stock insuficiente en lote '" + actual.getCodigo() +
+                        "' del producto '" + actual.getProducto().getNombre() +
+                        "'. Disponible: " + actual.getCantidad() +
+                        ", Solicitado: " + solicitada);
+            }
+        }
+
+        VentaEntity venta = VentaEntity.builder()
+                .fechaVenta(LocalDateTime.now())
+                .caja(request.caja())
+                .total(BigDecimal.ZERO)
+                .build();
+
+        for (Map.Entry<Long, Integer> entry : cantidadesPorLote.entrySet()) {
+            LoteEntity lote = loteRepository.findById(entry.getKey())
+                    .orElseThrow(() -> new RecursoNoEncontradoException(
+                            "Lote no encontrado con ID: " + entry.getKey()));
+            BigDecimal precioCobrado = lote.getProducto().getPrecio();
+            venta.agregarLinea(lote, entry.getValue(), precioCobrado);
+        }
+
+        venta.calcularTotal();
+        VentaEntity guardada = ventaRepository.save(venta);
+        return toResponse(guardada);
+    }
+
     // ── Consultas ─────────────────────────────────────────────────────────
 
     public VentaResponse obtenerPorId(Long id) {

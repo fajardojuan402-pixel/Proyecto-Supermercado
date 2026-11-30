@@ -21,21 +21,19 @@ services:
       timeout: 3s
       retries: 10
 
-  # ── Migraciones SQL (psql directo, sin Flyway) ───────────
+  # ── Migraciones Flyway (ejecución única previa a las APIs) ─
   migracion:
-    image: postgres:17-alpine
+    image: flyway/flyway:10-alpine
     container_name: supermercado-migracion
     restart: "no"
-    environment:
-      PGPASSWORD: ${POSTGRES_PASSWORD:?Definir POSTGRES_PASSWORD en .env}
     volumes:
-      - ./src/main/resources/db/migration:/migrations:ro
+      - ./src/main/resources/db/migration:/flyway/sql:ro
     command:
-      - sh
-      - -c
-      - |
-        psql "postgresql://${POSTGRES_USER:-curso}@postgres:5432/${POSTGRES_DB:-supermercado}" --set=ON_ERROR_STOP=1 -f /migrations/V1__crear_tablas.sql
-        psql "postgresql://${POSTGRES_USER:-curso}@postgres:5432/${POSTGRES_DB:-supermercado}" --set=ON_ERROR_STOP=1 -f /migrations/V2__datos_semilla.sql
+      - -url=jdbc:postgresql://postgres:5432/${POSTGRES_DB:-supermercado}
+      - -user=${POSTGRES_USER:-curso}
+      - -password=${POSTGRES_PASSWORD:?Definir POSTGRES_PASSWORD en .env}
+      - -connectRetries=10
+      - migrate
     depends_on:
       postgres:
         condition: service_healthy
