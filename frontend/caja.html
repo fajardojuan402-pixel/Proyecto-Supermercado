@@ -111,6 +111,15 @@
             return 'Basic ' + btoa(`${authData.user}:${authData.pass}`);
         }
 
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function cerrarSesion() {
             sessionStorage.removeItem('supermercado_auth');
             window.location.href = '/index.html';
@@ -140,17 +149,17 @@
             }
             tbody.innerHTML = lotesDisponibles.map(l => `
                 <tr class="hover:bg-slate-50">
-                    <td class="py-2.5 px-3 font-semibold text-slate-900">${l.nombreProducto}</td>
-                    <td class="py-2.5 px-3 text-xs text-slate-500">${l.categoria}</td>
-                    <td class="py-2.5 px-3 text-xs font-mono text-slate-600">${l.codigo}</td>
+                    <td class="py-2.5 px-3 font-semibold text-slate-900">${escapeHtml(l.nombreProducto)}</td>
+                    <td class="py-2.5 px-3 text-xs text-slate-500">${escapeHtml(l.categoria)}</td>
+                    <td class="py-2.5 px-3 text-xs font-mono text-slate-600">${escapeHtml(l.codigo)}</td>
                     <td class="py-2.5 px-3 font-mono font-medium">$${Number(l.precio || 0).toLocaleString()}</td>
                     <td class="py-2.5 px-3 font-mono">
                         <span class="px-2 py-0.5 rounded text-xs font-bold ${l.cantidad > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
-                            ${l.cantidad}
+                            ${Number(l.cantidad)}
                         </span>
                     </td>
                     <td class="py-2.5 px-3 text-center">
-                        <button onclick="agregarAlCarrito(${l.id})" ${l.cantidad === 0 ? 'disabled' : ''}
+                        <button onclick="agregarAlCarrito(${Number(l.id)})" ${l.cantidad === 0 ? 'disabled' : ''}
                             class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-40 text-indigo-700 text-xs font-semibold rounded transition">
                             + Agregar
                         </button>
@@ -211,13 +220,13 @@
                 return `
                     <div class="flex items-center justify-between p-2.5 bg-slate-50 rounded-lg text-xs">
                         <div>
-                            <p class="font-bold text-slate-800">${item.productoNombre}</p>
-                            <p class="text-slate-400 font-mono">${item.numeroLote} &bull; $${Number(item.precio).toLocaleString()}</p>
+                            <p class="font-bold text-slate-800">${escapeHtml(item.productoNombre)}</p>
+                            <p class="text-slate-400 font-mono">${escapeHtml(item.numeroLote)} &bull; $${Number(item.precio).toLocaleString()}</p>
                         </div>
                         <div class="flex items-center space-x-2">
-                            <button onclick="modificarCantidad(${item.loteId}, -1)" class="w-6 h-6 bg-slate-200 rounded font-bold hover:bg-slate-300 transition">-</button>
-                            <span class="font-mono font-bold px-1">${item.cantidad}</span>
-                            <button onclick="modificarCantidad(${item.loteId}, 1)" class="w-6 h-6 bg-slate-200 rounded font-bold hover:bg-slate-300 transition">+</button>
+                            <button onclick="modificarCantidad(${Number(item.loteId)}, -1)" class="w-6 h-6 bg-slate-200 rounded font-bold hover:bg-slate-300 transition">-</button>
+                            <span class="font-mono font-bold px-1">${Number(item.cantidad)}</span>
+                            <button onclick="modificarCantidad(${Number(item.loteId)}, 1)" class="w-6 h-6 bg-slate-200 rounded font-bold hover:bg-slate-300 transition">+</button>
                             <span class="font-mono font-bold text-emerald-700 ml-2">$${subtotal.toLocaleString()}</span>
                         </div>
                     </div>
@@ -286,7 +295,7 @@
             const detalle = document.getElementById('comprobanteDetalle');
             detalle.innerHTML = comprobante.lineas.map(l => `
                 <div class="flex justify-between">
-                    <span>${l.cantidad}x ${l.nombreProducto} (${l.codigoLote})</span>
+                    <span>${Number(l.cantidad)}x ${escapeHtml(l.nombreProducto)} (${escapeHtml(l.codigoLote)})</span>
                     <span>$${Number(l.subtotal).toLocaleString()}</span>
                 </div>
             `).join('');

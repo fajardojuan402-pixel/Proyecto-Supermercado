@@ -49,6 +49,9 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
 
+                // Identidad del usuario autenticado
+                .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").hasAnyRole("ADMIN","CAJERO")
+
                 // Cierre de jornada: solo ADMIN
                 .requestMatchers("/api/v1/cierre/**").hasRole("ADMIN")
 

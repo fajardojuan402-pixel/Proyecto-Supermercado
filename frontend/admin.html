@@ -228,11 +228,20 @@
     <script>
         // Auth check
         const authData = JSON.parse(sessionStorage.getItem('supermercado_auth') || 'null');
-        if (!authData || authData.user !== 'admin') {
-            alert('Acceso restringido a administradores. Inicie sesión como admin.');
+        if (!authData || authData.role !== 'ADMIN') {
+            alert('Acceso restringido a administradores. Inicie sesión con perfil ADMIN.');
             window.location.href = '/index.html';
         } else {
             document.getElementById('adminUserTag').innerText = `${authData.user} (${authData.role})`;
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         function getAuthHeader() {
@@ -289,10 +298,10 @@
                 } else {
                     catDiv.innerHTML = categorias.map(c => `
                         <div class="flex justify-between items-center p-2.5 bg-slate-50 rounded-lg">
-                            <span class="font-semibold text-slate-800">${c.categoria}</span>
+                            <span class="font-semibold text-slate-800">${escapeHtml(c.categoria)}</span>
                             <div class="text-right">
                                 <span class="font-mono font-bold text-indigo-600">$${Number(c.valor).toLocaleString()}</span>
-                                <span class="text-xs text-slate-400 ml-2">(${c.unidades} ud)</span>
+                                <span class="text-xs text-slate-400 ml-2">(${Number(c.unidades)} ud)</span>
                             </div>
                         </div>
                     `).join('');
@@ -305,10 +314,10 @@
                     rankTbody.innerHTML = data.rankingProductos.map((p, idx) => `
                         <tr class="hover:bg-slate-50">
                             <td class="py-2 px-3 font-bold text-slate-500">#${idx + 1}</td>
-                            <td class="py-2 px-3 font-semibold text-slate-900">${p.nombre}</td>
-                            <td class="py-2 px-3 text-slate-500">${p.categoria}</td>
+                            <td class="py-2 px-3 font-semibold text-slate-900">${escapeHtml(p.nombre)}</td>
+                            <td class="py-2 px-3 text-slate-500">${escapeHtml(p.categoria)}</td>
                             <td class="py-2 px-3 text-right font-mono font-bold ${p.unidadesVendidas > 0 ? 'text-indigo-600' : 'text-slate-400'}">
-                                ${p.unidadesVendidas}
+                                ${Number(p.unidadesVendidas)}
                             </td>
                         </tr>
                     `).join('');
@@ -333,16 +342,16 @@
                 }
                 tbody.innerHTML = lotes.map(l => `
                     <tr class="hover:bg-slate-50">
-                        <td class="py-2.5 px-3 font-semibold text-slate-900">${l.nombreProducto}</td>
-                        <td class="py-2.5 px-3 text-slate-500">${l.categoria}</td>
-                        <td class="py-2.5 px-3 font-mono text-slate-600">${l.codigo}</td>
+                        <td class="py-2.5 px-3 font-semibold text-slate-900">${escapeHtml(l.nombreProducto)}</td>
+                        <td class="py-2.5 px-3 text-slate-500">${escapeHtml(l.categoria)}</td>
+                        <td class="py-2.5 px-3 font-mono text-slate-600">${escapeHtml(l.codigo)}</td>
                         <td class="py-2.5 px-3 font-mono">$${Number(l.precio || 0).toLocaleString()}</td>
-                        <td class="py-2.5 px-3 font-mono font-bold">${l.cantidad}</td>
-                        <td class="py-2.5 px-3 font-mono">${l.fechaVencimiento}</td>
+                        <td class="py-2.5 px-3 font-mono font-bold">${Number(l.cantidad)}</td>
+                        <td class="py-2.5 px-3 font-mono">${escapeHtml(l.fechaVencimiento)}</td>
                         <td class="py-2.5 px-3 text-center space-x-1">
-                            <button onclick="ajustarStock(${l.id}, 1)" class="px-2 py-0.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded font-bold text-xs">+1</button>
-                            <button onclick="ajustarStock(${l.id}, 5)" class="px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded font-bold text-xs">+5</button>
-                            <button onclick="ajustarStock(${l.id}, -1)" class="px-2 py-0.5 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded font-bold text-xs">-1</button>
+                            <button onclick="ajustarStock(${Number(l.id)}, 1)" class="px-2 py-0.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded font-bold text-xs">+1</button>
+                            <button onclick="ajustarStock(${Number(l.id)}, 5)" class="px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded font-bold text-xs">+5</button>
+                            <button onclick="ajustarStock(${Number(l.id)}, -1)" class="px-2 py-0.5 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded font-bold text-xs">-1</button>
                         </td>
                     </tr>
                 `).join('');
@@ -389,11 +398,11 @@
                     const diasRest = l.diasParaVencer !== undefined ? l.diasParaVencer : Math.ceil((new Date(l.fechaVencimiento) - new Date()) / 86400000);
                     return `
                         <tr class="hover:bg-amber-50/50">
-                            <td class="py-2.5 px-3 font-semibold text-slate-900">${l.nombreProducto}</td>
-                            <td class="py-2.5 px-3 text-slate-500">${l.categoria}</td>
-                            <td class="py-2.5 px-3 font-mono text-slate-600">${l.codigo}</td>
-                            <td class="py-2.5 px-3 font-mono font-bold text-amber-900">${l.cantidad} unid.</td>
-                            <td class="py-2.5 px-3 font-mono">${l.fechaVencimiento}</td>
+                            <td class="py-2.5 px-3 font-semibold text-slate-900">${escapeHtml(l.nombreProducto)}</td>
+                            <td class="py-2.5 px-3 text-slate-500">${escapeHtml(l.categoria)}</td>
+                            <td class="py-2.5 px-3 font-mono text-slate-600">${escapeHtml(l.codigo)}</td>
+                            <td class="py-2.5 px-3 font-mono font-bold text-amber-900">${Number(l.cantidad)} unid.</td>
+                            <td class="py-2.5 px-3 font-mono">${escapeHtml(l.fechaVencimiento)}</td>
                             <td class="py-2.5 px-3 font-mono font-bold text-rose-600">${diasRest <= 0 ? '¡Vencido!' : diasRest + ' días'}</td>
                         </tr>
                     `;
@@ -409,7 +418,7 @@
                 const res = await fetch('/api/v1/categorias', { headers: { 'Authorization': getAuthHeader() } });
                 const cats = await res.json();
                 const sel = document.getElementById('prodCatId');
-                sel.innerHTML = cats.map(c => `<option value="${c.id}">${c.id} - ${c.nombre}</option>`).join('');
+                sel.innerHTML = cats.map(c => `<option value="${Number(c.id)}">${Number(c.id)} - ${escapeHtml(c.nombre)}</option>`).join('');
                 document.getElementById('modalProducto').classList.remove('hidden');
             } catch (e) {
                 alert('No se pudieron cargar las categorías');
@@ -449,7 +458,7 @@
                 const res = await fetch('/api/v1/productos?ordenarPor=nombre', { headers: { 'Authorization': getAuthHeader() } });
                 const productos = await res.json();
                 const select = document.getElementById('loteProdId');
-                select.innerHTML = productos.map(p => `<option value="${p.id}">${p.nombre} ($${p.precio})</option>`).join('');
+                select.innerHTML = productos.map(p => `<option value="${Number(p.id)}">${escapeHtml(p.nombre)} ($${Number(p.precio)})</option>`).join('');
                 document.getElementById('modalLote').classList.remove('hidden');
             } catch (e) {
                 alert('No se pudieron cargar los productos');

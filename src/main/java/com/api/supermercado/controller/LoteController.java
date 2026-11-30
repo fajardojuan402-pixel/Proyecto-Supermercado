@@ -1,5 +1,6 @@
 package com.api.supermercado.controller;
 
+import com.api.supermercado.dto.request.AjustarStockRequest;
 import com.api.supermercado.dto.request.CrearLoteRequest;
 import com.api.supermercado.dto.response.LoteResponse;
 import com.api.supermercado.service.LoteService;
@@ -10,7 +11,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/lotes")
@@ -41,8 +41,7 @@ public class LoteController {
     @PatchMapping("/{id}/stock")
     public ResponseEntity<LoteResponse> ajustarStock(
             @PathVariable Long id,
-            @RequestBody Map<String, Integer> body) {
-        int delta = body.getOrDefault("quantity", body.getOrDefault("cantidad", 0));
-        return ResponseEntity.ok(loteService.ajustarStock(id, delta));
+            @RequestBody @Valid AjustarStockRequest body) {
+        return ResponseEntity.ok(loteService.ajustarStock(id, body.cantidad()));
     }
 }
