@@ -6,6 +6,14 @@ Sistema transaccional para punto de venta y administración de supermercado con 
 
 > 📐 **Decisiones de arquitectura, comparativa de concurrencia y diagramas C4 / UML:** ver [docs/ADR-001-arquitectura-y-concurrencia.md](docs/ADR-001-arquitectura-y-concurrencia.md).
 >
+> 🧪 **Plan de pruebas y evidencias:** ver [docs/PLAN-DE-PRUEBAS.md](docs/PLAN-DE-PRUEBAS.md).
+>
+> 📈 **Informe de escalamiento (AWS Academy):** ver [docs/INFORME-ESCALAMIENTO.md](docs/INFORME-ESCALAMIENTO.md).
+>
+> 🔐 **Operación y seguridad (SLO, fallo controlado, reinicio, amenaza, SBOM):** ver [docs/OPERACION-Y-SEGURIDAD.md](docs/OPERACION-Y-SEGURIDAD.md).
+>
+> 🤖 **Constancia de uso de IA (RA6):** ver [docs/USO-DE-IA.md](docs/USO-DE-IA.md).
+>
 > 🗺️ **Roadmap comercial (trabajo futuro post-entrega):** ver [docs/ROADMAP-producto-futuro.md](docs/ROADMAP-producto-futuro.md).
 
 ---
@@ -157,6 +165,10 @@ Resultado esperado: **una sola caja recibe `HTTP 201`**, la otra recibe **`HTTP 
 
 ## 6. Pruebas Automatizadas (Unitarias e Integración con PostgreSQL)
 
+> 🧪 **Plan de pruebas y evidencias** (requisito → entrada → esperado vs obtenido, por caso): ver [docs/PLAN-DE-PRUEBAS.md](docs/PLAN-DE-PRUEBAS.md).
+>
+> 📈 **Informe de la prueba de escalamiento en AWS Academy** (objetivo p95, 4 ejecuciones, CPU por réplica y recurso limitante): ver [docs/INFORME-ESCALAMIENTO.md](docs/INFORME-ESCALAMIENTO.md).
+
 ```bash
 # Pruebas unitarias (o con Java 21 local: ./mvnw test)
 docker run --rm -v "$HOME/.m2:/root/.m2" -v "$PWD:/app" -w /app \
@@ -166,6 +178,29 @@ docker run --rm -v "$HOME/.m2:/root/.m2" -v "$PWD:/app" -w /app \
 # (requiere DB_URL, DB_USERNAME, DB_PASSWORD, ADMIN_PASSWORD y CAJERO_PASSWORD)
 mvn verify
 ```
+
+### 6.1 Prueba de escalamiento (varias cajas simultáneas)
+
+El script `load/escalamiento.py` (Python 3, solo librería estándar) simula N cajas concurrentes
+sobre los mismos lotes, separa ventas confirmadas (201) de rechazos por stock (409), mide ops/s
+y latencia p95, y concilia las ventas con los saldos para comprobar que no hay sobreventa.
+
+```bash
+# Cargar credenciales en la sesión (archivo 'env', ignorado por Git):
+set -a; . ./env; set +a
+
+# Reiniciar inventario a estado conocido antes de cada corrida:
+sudo docker exec -i supermercado-postgres \
+  psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" < scripts/cargar_inventario_prueba.sql
+
+# Ejecutar un ensayo (10 cajas, 60 s, 50% escrituras):
+python3 load/escalamiento.py --base-url http://localhost:8080 \
+    --cajas 10 --duracion 60 --ratio-escritura 0.5 --lotes-objetivo 1,2,3 \
+    --etiqueta "nivel1-2replicas" --salida resultados/n1_2rep.json
+```
+
+Resultados de la versión evaluada y análisis del recurso limitante en
+[docs/INFORME-ESCALAMIENTO.md](docs/INFORME-ESCALAMIENTO.md).
 
 ---
 

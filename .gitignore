@@ -36,3 +36,7 @@ build/
 # Archivo local de variables de entorno (sin punto). NUNCA versionar.
 env
 
+### Python (scripts de escalamiento) ###
+__pycache__/
+*.pyc
+
