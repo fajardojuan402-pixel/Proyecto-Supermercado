@@ -68,6 +68,27 @@ categorias ──< productos ──< lotes ──< lineas_venta >── ventas
 
 ## 4. Comandos de Inicio, Carga de Datos y Operación
 
+### 4.0 Despliegue de una línea en EC2 limpia (RA10)
+
+Para desplegar desde cero en una instancia EC2 **recién creada y vacía**, basta un comando.
+El script `scripts/deploy.sh` instala Docker, clona el repositorio, genera el archivo `env`
+con **contraseñas aleatorias**, levanta la pila, espera el healthcheck y corre una prueba
+rápida (venta de ejemplo + cierre diario):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/fajardojuan402-pixel/Proyecto-Supermercado/main/scripts/deploy.sh | bash
+```
+
+O, si ya clonaste el repositorio, desde su raíz:
+
+```bash
+chmod +x scripts/deploy.sh && ./scripts/deploy.sh
+```
+
+Al terminar, el script informa la URL de la interfaz, deja las credenciales en `env`
+(permisos `600`, nunca versionado) y confirma que la venta de ejemplo devolvió `$11.000`.
+Para una configuración manual paso a paso, continúa con las secciones 4.1 y siguientes.
+
 ### 4.1 Configurar variables de entorno (sin credenciales en Git)
 
 ```bash
