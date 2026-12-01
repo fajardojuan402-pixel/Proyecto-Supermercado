@@ -1,0 +1,124 @@
+# ============================================================================
+#  CI — Proyecto Supermercado
+# ----------------------------------------------------------------------------
+#  Pipeline que, en cada push o pull request a main, automatiza:
+#    1. test   → pruebas unitarias e integración (mvn verify) contra un
+#                PostgreSQL real levantado como servicio + genera el SBOM.
+#    2. build  → construye la imagen Docker con el Dockerfile del proyecto.
+#
+#  NO despliega a AWS: la instancia del sandbox de AWS Academy es efímera
+#  (se destruye a las ~3 horas, junto con su host y su .pem), por lo que un
+#  deploy automático por SSH sería frágil. El despliegue se realiza con el
+#  procedimiento reproducible 'scripts/bootstrap-ec2.sh' + 'docker compose up'.
+#
+#  Las credenciales usadas aquí son de PRUEBA (throwaway), nunca las reales.
+#  No se versiona ningún secreto: el archivo 'env' está ignorado por Git.
+# ============================================================================
+
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:   # permite ejecutarlo manualmente desde la pestaña Actions
+
+permissions:
+  contents: read
+
+jobs:
+
+  # ──────────────────────────────────────────────────────────────────────────
+  #  1) Pruebas (unitarias + integración con PostgreSQL) y SBOM
+  # ──────────────────────────────────────────────────────────────────────────
+  test:
+    name: Pruebas e inventario (SBOM)
+    runs-on: ubuntu-latest
+
+    # PostgreSQL de servicio para las pruebas de integración (mvn verify).
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: supermercado
+          POSTGRES_USER: curso
+          POSTGRES_PASSWORD: ci-test-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U curso -d supermercado"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+
+    env:
+      # Credenciales de PRUEBA (no son las de producción).
+      DB_URL: jdbc:postgresql://localhost:5432/supermercado
+      DB_USERNAME: curso
+      DB_PASSWORD: ci-test-password
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ci-admin-password
+      CAJERO_USERNAME: cajero
+      CAJERO_PASSWORD: ci-cajero-password
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 21 (Temurin) con caché de Maven
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Compilar y ejecutar pruebas (unitarias + integración)
+        run: mvn -B verify
+
+      - name: Generar SBOM (CycloneDX)
+        run: mvn -B cyclonedx:makeAggregateBom
+
+      - name: Publicar el SBOM como artefacto
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: |
+            target/bom.json
+            target/bom.xml
+          if-no-files-found: warn
+
+      - name: Publicar reportes de pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reportes-pruebas
+          path: |
+            target/surefire-reports/
+            target/failsafe-reports/
+          if-no-files-found: warn
+
+  # ──────────────────────────────────────────────────────────────────────────
+  #  2) Construcción de la imagen Docker (valida el Dockerfile)
+  # ──────────────────────────────────────────────────────────────────────────
+  build-image:
+    name: Construir imagen Docker
+    runs-on: ubuntu-latest
+    needs: test   # solo si las pruebas pasaron
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Construir la imagen (sin publicar)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: proyecto-supermercado-api:ci-${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
