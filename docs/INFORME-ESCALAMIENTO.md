@@ -113,15 +113,57 @@ Al revisar los resultados de las cuatro pruebas, las unidades que se descontaron
 
 Los resultados de throughput fueron muy parecidos en las cuatro pruebas, quedaron entre 18 y 20 ops/s. Entonces, poner otra réplica no hizo que se procesaran muchas más ventas. Donde sí se notó una diferencia fue con la carga alta: con 2 réplicas no aparecieron errores 5xx, pero con 1 réplica salieron 21 errores (1,7 %). En esa prueba `api-a` llegó casi al límite de las 2 vCPU.
 
-**Recurso limitante identificado.**
+**Recurso limitante identificado: la CPU del host por el cómputo de BCrypt.**
 
-Según lo que salió en las pruebas, el problema no se soluciona agregando más réplicas de la API. Parece estar más relacionado con PostgreSQL y los bloqueos que se hacen cuando varias ventas quieren modificar los mismos lotes (`SELECT ... FOR UPDATE`). Esto se nota por lo siguiente:
+Una primera lectura sugería que el límite estaba en PostgreSQL y los bloqueos de fila.
+Sin embargo, la propia tabla de CPU lo contradice: las réplicas estaban al 94–100 %
+(y hasta 186–197 % con una sola réplica), es decir, el host de 2 vCPU estaba **saturado
+de cómputo**, no esperando por la base de datos. Además, ~18–20 ops/s consumiendo ~200 %
+de CPU equivalen a unos **~100 ms de CPU por solicitud**, un coste demasiado alto para
+una venta que solo hace un par de consultas y un commit.
 
-1. Pasar de 1 a 2 réplicas no cambió el throughput → el límite no está en la capacidad de cómputo de la API.
-2. Pasar de 10 a 50 cajas tampoco subió el throughput, solo la latencia (más cola) → el sistema ya estaba saturado en su recurso limitante con 10 cajas.
-3. Las ventas sobre pocos lotes se serializan por el row-lock de PostgreSQL y por el pool de conexiones (`maximum-pool-size=10` por réplica contra una única instancia de BD).
+Ese coste coincide con **BCrypt verificando la contraseña en cada petición**: como la
+autenticación es **HTTP Basic (stateless)**, cada solicitud reenvía usuario y contraseña
+y Spring Security vuelve a calcular el hash BCrypt (factor de coste 10) en **todas** las
+llamadas, sin cachear.
+
+**Experimento de verificación.** Se repitió el mismo ensayo (10 cajas, 30 s, misma
+instancia y mismo código salvo una línea) cambiando únicamente el factor de coste de
+BCrypt de 10 a 4 (entorno de prueba aislado):
+
+| Métrica | Coste 10 (producción) | Coste 4 (solo prueba) | Variación |
+|---|---|---|---|
+| Throughput | 15.97 ops/s | **95.09 ops/s** | **×6** |
+| Ventas confirmadas (201) | 230 | 1424 | ×6 |
+| Latencia p50 | 608 ms | 83 ms | ~7× más rápido |
+| Latencia p95 | 896 ms | 216 ms | ~4× más rápido |
+| Errores 5xx | 0 | 0 | — |
+| Conciliación | OK | OK | sin sobreventa |
+
+Al no cambiar nada más que el coste del hash, el throughput se multiplicó por 6 y la
+latencia cayó drásticamente. Esto **confirma que el recurso limitante es la CPU del host
+consumida por BCrypt**, no los bloqueos ni PostgreSQL. Evidencias que lo respaldan:
+
+1. Pasar de 1 a 2 réplicas no cambió el throughput → el host de 2 vCPU ya estaba saturado
+   de cómputo, y añadir otra réplica solo reparte el mismo CPU, no añade más.
+2. Al reducir el coste de BCrypt (menos CPU por request), el throughput subió ×6 de
+   inmediato → el cuello era el cómputo del hash.
+3. Los bloqueos `SELECT ... FOR UPDATE` garantizan la **correctitud** (cero sobreventa,
+   verificado en todas las pruebas), pero no son el límite de **rendimiento** en esta carga.
+
+**Matiz importante:** el factor de coste 4 se usó **solo para medir**; el código entregado
+mantiene el coste por defecto (10) por seguridad. Bajar el coste NO es una solución válida
+(debilita el hash frente a fuerza bruta).
 
 **Recomendaciones (trabajo futuro).**
 
-- Para mejorar las ventas tocaría revisar primero la base de datos, las conexiones y cómo se están repartiendo las ventas entre los lotes. Solo agregar réplicas no fue suficiente en esta prueba.
-- De todas formas, dejar las 2 réplicas es útil porque el sistema se comportó mejor cuando hubo más carga, aunque el throughput no aumentara mucho.
+- **Migrar de HTTP Basic a autenticación con token (JWT):** verificar BCrypt **una sola vez**
+  en el login y, en las peticiones siguientes, validar solo la firma del token (operación
+  de microsegundos). Así se elimina el cuello de CPU sin debilitar el hash, y encaja con las
+  dos réplicas sin estado. Es un cambio transversal (seguridad, frontend y pruebas), por lo
+  que se documenta como mejora futura.
+- Una vez eliminado ese cuello, el siguiente techo esperado sería el **pool de conexiones
+  HikariCP** y, finalmente, la **instancia única de PostgreSQL** (único componente no
+  replicado) y el bloqueo pesimista bajo contención del mismo lote.
+- Mantener las 2 réplicas sigue siendo útil por tolerancia a fallos: con carga alta evitaron
+  los errores 5xx que sí aparecieron con una sola réplica.
